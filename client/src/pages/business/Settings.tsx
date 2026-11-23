@@ -12,6 +12,7 @@ import { HoursEditor, hoursFromWeek, weekFromHours } from "./HoursEditor";
 import { useBusinessPlan } from "../../lib/billing";
 import { ImageField } from "../../components/ImageUpload";
 import { SectionTabs } from "../../components/SectionTabs";
+import { AiDraftButton, AiDraftNote } from "../../components/AiDraft";
 
 /** Settings section: one sub-page per job, under tabs. Each tab is its own URL. */
 export default function SettingsLayout() {
@@ -64,6 +65,12 @@ function ProfileSection() {
     offersHomeService: biz.offersHomeService, offersEmergencyService: biz.offersEmergencyService,
   });
   useZones(null); // warm the division list
+  const [aiFilled, setAiFilled] = useState(false);
+  // Drafts use the saved page (category, area, active services) plus the short description as a hint.
+  const writeAbout = useMutation({
+    mutationFn: () => api.post<{ text: string }>(`/api/businesses/${biz.id}/ai/about`, { hint: f.shortDescription || null }),
+    onSuccess: (d) => { setF((x) => ({ ...x, description: d.text })); setAiFilled(true); },
+  });
   const save = useMutation({
     mutationFn: () => api.patch(`/api/businesses/${biz.id}`, {
       ...f, categoryId: Number(f.categoryId), zoneId: f.zoneId ?? undefined,
@@ -90,7 +97,12 @@ function ProfileSection() {
       </div>
       {input("tagline", "ট্যাগলাইন", { placeholder: "এক লাইনে আপনার ব্যবসা" })}
       <label className="label">সংক্ষিপ্ত বিবরণ<textarea className="input" rows={2} maxLength={300} value={f.shortDescription} onChange={(e) => setF({ ...f, shortDescription: e.target.value })} /></label>
-      <label className="label">বিস্তারিত বিবরণ<textarea className="input" rows={4} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="অভিজ্ঞতা, বিশেষত্ব, সেবা এলাকা..." /></label>
+      <div className="flex flex-col gap-2">
+        <label className="label">বিস্তারিত বিবরণ<textarea className="input" rows={aiFilled ? 6 : 4} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="অভিজ্ঞতা, বিশেষত্ব, সেবা এলাকা..." /></label>
+        {aiFilled && <AiDraftNote />}
+        <ErrorBox error={writeAbout.error} />
+        {!biz.staffRole && <div><AiDraftButton label="পরিচিতি লিখে দিন" loading={writeAbout.isPending} onClick={() => writeAbout.mutate()} /></div>}
+      </div>
       <fieldset><legend className="mb-2 font-medium">এলাকা</legend>
         {(!biz.zoneId || zone.data) && <ZonePicker value={f.zoneId} minDepth={2} initialPath={zone.data?.path} onChange={(zoneId) => setF({ ...f, zoneId })} />}
       </fieldset>
