@@ -51,7 +51,37 @@ public record PublicTeamMemberDto(string Name, string? Title, string? AvatarUrl,
 public class PublicController(AppDbContext db, AvailabilityService availability, PublicProfileBuilder profiles) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<PagedResult<BusinessCardDto>>> Search([FromQuery] SearchQuery query)
+    public async Task<ActionResult<PagedResult<BusinessCardDto>>> Search([FromQuery] SearchQuery query) =>
+        await BusinessSearch.RunAsync(db, query);
+
+    [HttpGet("{slug}")]
+    public async Task<ActionResult<PublicBusinessDto>> Profile(string slug) =>
+        await profiles.BuildAsync(x => x.Slug == slug && x.Status == BusinessStatus.Published)
+        ?? throw new NotFoundException("ব্যবসাটি পাওয়া যায়নি।", "business_not_found");
+
+    [HttpGet("{id:guid}/reviews")]
+    public async Task<ActionResult<PagedResult<ReviewDto>>> Reviews(Guid id, [FromQuery] PageQuery paging, [FromQuery] short? rating)
+    {
+        var q = db.Reviews.Where(r => r.BusinessId == id && r.Status == ReviewStatus.Published);
+        if (rating is not null) q = q.Where(r => r.Rating == rating);
+        var total = await q.CountAsync();
+        var items = await profiles.ReviewsQuery(id, rating).Skip(paging.Skip).Take(paging.SafeSize).ToListAsync();
+        return new PagedResult<ReviewDto>(items, paging.SafePage, paging.SafeSize, total);
+    }
+
+    [HttpGet("{id:guid}/availability")]
+    public async Task<ActionResult<DayAvailabilityDto>> Availability(Guid id, [FromQuery] Guid serviceId, [FromQuery] DateOnly date)
+    {
+        if (!await db.Businesses.AnyAsync(b => b.Id == id && b.Status == BusinessStatus.Published))
+            throw new NotFoundException("ব্যবসাটি পাওয়া যায়নি।", "business_not_found");
+        return await availability.GetAsync(id, serviceId, date);
+    }
+}
+
+/// <summary>The public business search, shared by the search page and the chat assistant so both list the same pages.</summary>
+public static class BusinessSearch
+{
+    public static async Task<PagedResult<BusinessCardDto>> RunAsync(AppDbContext db, SearchQuery query)
     {
         var page = new PageQuery(query.Page, query.PageSize);
         var q = db.Businesses.AsNoTracking().Where(b => b.Status == BusinessStatus.Published);
@@ -97,28 +127,4 @@ public class PublicController(AppDbContext db, AvailabilityService availability,
             .ToListAsync();
         return new PagedResult<BusinessCardDto>(items, page.SafePage, page.SafeSize, total);
     }
-
-    [HttpGet("{slug}")]
-    public async Task<ActionResult<PublicBusinessDto>> Profile(string slug) =>
-        await profiles.BuildAsync(x => x.Slug == slug && x.Status == BusinessStatus.Published)
-        ?? throw new NotFoundException("ব্যবসাটি পাওয়া যায়নি।", "business_not_found");
-
-    [HttpGet("{id:guid}/reviews")]
-    public async Task<ActionResult<PagedResult<ReviewDto>>> Reviews(Guid id, [FromQuery] PageQuery paging, [FromQuery] short? rating)
-    {
-        var q = db.Reviews.Where(r => r.BusinessId == id && r.Status == ReviewStatus.Published);
-        if (rating is not null) q = q.Where(r => r.Rating == rating);
-        var total = await q.CountAsync();
-        var items = await profiles.ReviewsQuery(id, rating).Skip(paging.Skip).Take(paging.SafeSize).ToListAsync();
-        return new PagedResult<ReviewDto>(items, paging.SafePage, paging.SafeSize, total);
-    }
-
-    [HttpGet("{id:guid}/availability")]
-    public async Task<ActionResult<DayAvailabilityDto>> Availability(Guid id, [FromQuery] Guid serviceId, [FromQuery] DateOnly date)
-    {
-        if (!await db.Businesses.AnyAsync(b => b.Id == id && b.Status == BusinessStatus.Published))
-            throw new NotFoundException("ব্যবসাটি পাওয়া যায়নি।", "business_not_found");
-        return await availability.GetAsync(id, serviceId, date);
-    }
-
 }
