@@ -13,16 +13,24 @@ import { VERIFICATION_STATUS, bn } from "../lib/format";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { Band, Logo } from "./brand";
 import { str, useSiteText } from "../lib/homeContent";
+import { notificationsPath, unreadIn } from "../lib/workspaces";
 
 export { Logo };
 import { Avatar, Badge } from "./ui";
+import { ChatAssistant } from "./ChatAssistant";
 
 const PageLoading = () => <div className="p-10 text-center text-muted" role="status">তথ্য লোড হচ্ছে...</div>;
 
 
-function NotificationBell({ to }: { to: string }) {
+/**
+ * Bell for one workspace's inbox: it counts and opens only that workspace's notifications. Unread items in the
+ * person's other workspaces show on the workspace switcher and at the top of the notifications page instead.
+ */
+function NotificationBell({ type, businessId }: { type: WorkspaceType; businessId?: string }) {
   const { workspaces } = useAuth();
-  const unread = workspaces.reduce((s, w) => s + w.unreadNotifications, 0);
+  const unread = unreadIn(workspaces, type, businessId);
+  const to = notificationsPath(type, businessId);
+  if (!to) return null;
   return (
     <Link to={to} className="relative flex size-9 items-center justify-center rounded-md text-zinc-600 transition-colors duration-150 hover:bg-zinc-100 hover:text-ink"
       aria-label={unread ? `নোটিফিকেশন, ${unread}টি নতুন` : "নোটিফিকেশন"}>
@@ -49,7 +57,7 @@ function PublicTopbar() {
         <div className="ml-auto flex items-center gap-1.5">
           {status === "authenticated" ? (
             <>
-              <NotificationBell to="/me/notifications" />
+              <NotificationBell type="customer" />
               <WorkspaceSwitcher current={{ type: "customer" }} />
             </>
           ) : status === "anonymous" ? (
@@ -105,6 +113,7 @@ export function PublicLayout() {
       <PublicTopbar />
       <main className="flex-1"><Suspense fallback={<PageLoading />}><Outlet /></Suspense></main>
       <Footer />
+      <ChatAssistant />
     </div>
   );
 }
@@ -141,7 +150,7 @@ export function CustomerLayout({ wide = false }: { wide?: boolean }) {
   return (
     <>
       <Shell wide={wide} bottomPadding={bottomBar} sidebar={sidebar}
-        topbar={<div className="ml-auto flex items-center gap-1.5"><NotificationBell to="/me/notifications" /><WorkspaceSwitcher current={{ type: "customer" }} /></div>}>
+        topbar={<div className="ml-auto flex items-center gap-1.5"><NotificationBell type="customer" /><WorkspaceSwitcher current={{ type: "customer" }} /></div>}>
         <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
       </Shell>
       {bottomBar && (
@@ -155,6 +164,7 @@ export function CustomerLayout({ wide = false }: { wide?: boolean }) {
           ))}
         </nav>
       )}
+      <ChatAssistant />
     </>
   );
 }
@@ -280,6 +290,9 @@ export function BusinessLayout() {
     </div>
   );
   return (
+    <>
+    {/* Platform staff looking at someone else's business don't get the business assistant. */}
+    {biz && !staff && <ChatAssistant businessId={businessId} />}
     <Shell
       sidebar={
         <>
@@ -293,10 +306,11 @@ export function BusinessLayout() {
           )}
         </>
       }
-      topbar={<><div className="min-w-0 flex-1 truncate text-sm font-medium lg:hidden">{biz?.name}</div><div className="ml-auto flex items-center gap-1.5">{!staff && <NotificationBell to={`${base}/notifications`} />}<WorkspaceSwitcher current={staff && staffHome ? { type: staffHome.type } : { type: "business", businessId }} /></div></>}
+      topbar={<><div className="min-w-0 flex-1 truncate text-sm font-medium lg:hidden">{biz?.name}</div><div className="ml-auto flex items-center gap-1.5">{!staff && <NotificationBell type="business" businessId={businessId} />}<WorkspaceSwitcher current={staff && staffHome ? { type: staffHome.type } : { type: "business", businessId }} /></div></>}
     >
       {error ? <div className="card p-8 text-center text-muted">{(error as Error).message}</div> : <>{staffNote}<Suspense fallback={<PageLoading />}><Outlet context={biz} /></Suspense></>}
     </Shell>
+    </>
   );
 }
 
@@ -337,7 +351,7 @@ export function PlatformLayout({ type }: { type: "moderation" | "inspection" | "
   return (
     <Shell
       sidebar={<SideNav items={PLATFORM_NAV[type]} permissions={permissions} header={header} />}
-      topbar={<div className="ml-auto flex gap-2"><WorkspaceSwitcher current={{ type: type as WorkspaceType }} /></div>}
+      topbar={<div className="ml-auto flex items-center gap-1.5"><NotificationBell type={type} /><WorkspaceSwitcher current={{ type: type as WorkspaceType }} /></div>}
     >
       {status === "authenticated" && workspaces.length > 0 && !allowed
         ? <div className="card p-8 text-center text-muted">এই অংশে প্রবেশের অনুমতি আপনার নেই</div>
