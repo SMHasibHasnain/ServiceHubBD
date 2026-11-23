@@ -7,6 +7,7 @@ import { Avatar, Button, EmptyState, ErrorBox, LoadingList, Modal, PAGE_SIZE, Pa
 import { REPORT_REASONS, bn, dateShort } from "../../lib/format";
 import { useBiz } from "./Dashboard";
 import { ReviewPhotos } from "../../components/shared";
+import { AiDraftButton, AiDraftNote } from "../../components/AiDraft";
 
 export default function Reviews() {
   const biz = useBiz();
@@ -24,6 +25,11 @@ export default function Reviews() {
     enabled: !!biz,
     placeholderData: keepPreviousData,
   });
+  const [aiFilled, setAiFilled] = useState<Record<string, boolean>>({});
+  const draftReply = useMutation({
+    mutationFn: (id: string) => api.post<{ text: string }>(`/api/businesses/${biz!.id}/reviews/${id}/reply-draft`),
+    onSuccess: (d, id) => { setDrafts((x) => ({ ...x, [id]: d.text })); setAiFilled((x) => ({ ...x, [id]: true })); },
+  });
   const reply = useMutation({
     mutationFn: ({ id, body }: { id: string; body: string }) => api.put(`/api/businesses/${biz!.id}/reviews/${id}/reply`, { body }),
     onSuccess: (_, { id }) => { setDrafts((d) => ({ ...d, [id]: "" })); qc.invalidateQueries({ queryKey: ["business", biz?.id, "reviews"] }); toast("উত্তর প্রকাশিত হয়েছে।"); },
@@ -33,7 +39,7 @@ export default function Reviews() {
     <>
       <PageHeader title="রিভিউ" subtitle={biz && biz.reviewCount > 0 ? <>গড় <Stars value={biz.avgRating} /> · {bn(biz.reviewCount)} রিভিউ</> : "সম্পন্ন বুকিংয়ের গ্রাহকরাই রিভিউ দিতে পারেন"} />
       <div className="mb-5"><Segmented label="রিভিউ ফিল্টার" value={filter} onChange={setFilter} options={[{ value: "all", label: "সব" }, { value: "unreplied", label: "উত্তর দেওয়া হয়নি" }]} /></div>
-      <ErrorBox error={list.error ?? reply.error} />
+      <ErrorBox error={list.error ?? reply.error ?? draftReply.error} />
       {list.isLoading ? <LoadingList /> : list.data?.items.length ? (
         <ul className="flex flex-col gap-4">
           {list.data.items.map((r) => (
@@ -48,9 +54,13 @@ export default function Reviews() {
               {r.reply ? (
                 <div className="rounded-md bg-bg px-4 py-3 text-[15px]"><span className="font-semibold">আপনার উত্তর: </span>{r.reply}</div>
               ) : canReply && (
-                <div className="flex flex-wrap gap-2">
-                  <input className="input min-w-56 flex-1" value={drafts[r.id] ?? ""} onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })} placeholder="ধন্যবাদ জানিয়ে উত্তর লিখুন" aria-label="উত্তর" />
-                  <Button disabled={(drafts[r.id] ?? "").trim().length < 2} loading={reply.isPending && reply.variables?.id === r.id} onClick={() => reply.mutate({ id: r.id, body: drafts[r.id] })}>উত্তর দিন</Button>
+                <div className="flex flex-col gap-2">
+                  <textarea className="input" rows={aiFilled[r.id] ? 4 : 2} value={drafts[r.id] ?? ""} onChange={(e) => setDrafts({ ...drafts, [r.id]: e.target.value })} placeholder="ধন্যবাদ জানিয়ে উত্তর লিখুন" aria-label="উত্তর" maxLength={2000} />
+                  {aiFilled[r.id] && <AiDraftNote />}
+                  <div className="flex flex-wrap gap-2">
+                    <Button disabled={(drafts[r.id] ?? "").trim().length < 2} loading={reply.isPending && reply.variables?.id === r.id} onClick={() => reply.mutate({ id: r.id, body: drafts[r.id] })}>উত্তর দিন</Button>
+                    <AiDraftButton loading={draftReply.isPending && draftReply.variables === r.id} onClick={() => draftReply.mutate(r.id)} />
+                  </div>
                 </div>
               )}
               {biz?.myPermissions.includes("reviews.report") && (
