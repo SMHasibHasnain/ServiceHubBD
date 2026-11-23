@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import type { Workspace, WorkspaceType } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { VERIFICATION_STATUS, bn } from "../lib/format";
+import { otherUnread } from "../lib/workspaces";
 import { Avatar } from "./ui";
 
 export const workspacePath = (w: Workspace) => {
@@ -46,7 +47,8 @@ export function WorkspaceSwitcher({ current }: { current: { type: WorkspaceType;
 
   const isCurrent = (w: Workspace) => w.type === current.type && (w.type !== "business" || w.businessId === current.businessId);
   const active = workspaces.find(isCurrent) ?? workspaces[0];
-  const totalUnread = workspaces.filter((w) => !isCurrent(w)).reduce((s, w) => s + w.unreadNotifications, 0);
+  // Other inboxes only (this workspace's own count is on its bell); zone assignments of one role share an inbox.
+  const totalUnread = otherUnread(workspaces, current.type, current.businessId).reduce((s, i) => s + i.unread, 0);
 
   const pick = (w: Workspace) => {
     setOpen(false);
