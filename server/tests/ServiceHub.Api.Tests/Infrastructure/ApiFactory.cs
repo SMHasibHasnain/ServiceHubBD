@@ -34,6 +34,26 @@ public class CapturingSmsSender : ISmsSender
 }
 
 /// <summary>
+/// Stands in for the AI provider: records every prompt and answers with <see cref="Reply"/>. Tests can switch it off
+/// (<see cref="Enabled"/>) or make it fail (<see cref="Fail"/>). Restore both in a finally block; the factory is shared.
+/// </summary>
+public class FakeAiClient : ServiceHub.Api.Features.Ai.IAiClient
+{
+    public bool Enabled { get; set; } = true;
+    public bool Fail { get; set; }
+    public Func<string, string> Reply { get; set; } = _ => "খসড়া উত্তর";
+    public List<string> Prompts { get; } = [];
+
+    public Task<string> CompleteAsync(IReadOnlyList<ServiceHub.Api.Features.Ai.AiMessage> messages, double temperature, int maxTokens, CancellationToken ct = default)
+    {
+        var prompt = messages[^1].Content;
+        lock (Prompts) Prompts.Add(prompt);
+        if (Fail) throw new ServiceHub.Api.Features.Ai.AiProviderException("fake failure");
+        return Task.FromResult(Reply(prompt));
+    }
+}
+
+/// <summary>
 /// Boots the real API against a throwaway PostgreSQL database (created per test run, dropped afterwards).
 /// Override the server connection with the SERVICEHUB_TEST_PG environment variable.
 /// </summary>
@@ -47,6 +67,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                                       ?? "Host=/var/run/postgresql;Username=" + Environment.UserName;
 
     public CapturingSmsSender Sms { get; } = new();
+    public FakeAiClient Ai { get; } = new();
 
     /// <summary>Uploads go to a throwaway folder, removed with the database.</summary>
     public string UploadsPath { get; } = Path.Combine(Path.GetTempPath(), $"servicehub_test_uploads_{Guid.NewGuid():N}");
@@ -66,10 +87,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Billing:RunMaintenance", "false"); // tests drive maintenance explicitly
         builder.UseSetting("Storage:LocalPath", UploadsPath);
         builder.UseSetting("RateLimits:UploadsPerMinute", "100000");
+        builder.UseSetting("RateLimits:AiChatPerMinute", "100000");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<ISmsSender>();
             services.AddSingleton<ISmsSender>(Sms);
+            services.RemoveAll<ServiceHub.Api.Features.Ai.IAiClient>();
+            services.AddSingleton<ServiceHub.Api.Features.Ai.IAiClient>(Ai);
         });
     }
 
