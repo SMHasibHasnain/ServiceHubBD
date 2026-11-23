@@ -175,13 +175,18 @@ const router = createBrowserRouter([
           { path: "reports", element: <ModerationReports /> },
           { path: "history", element: <ModerationHistory /> },
           { path: "analytics", element: <ModerationAnalytics /> },
+          { path: "notifications", element: <Notifications workspace="moderation" /> },
           { path: "businesses", element: <AllBusinesses /> },
         ],
       },
       {
         path: "/inspections",
         element: <Protected><PlatformLayout type="inspection" /></Protected>,
-        children: [{ index: true, element: <Inspections /> }, { path: "analytics", element: <InspectionAnalytics /> }],
+        children: [
+          { index: true, element: <Inspections /> },
+          { path: "analytics", element: <InspectionAnalytics /> },
+          { path: "notifications", element: <Notifications workspace="inspection" /> },
+        ],
       },
       {
         path: "/admin",
@@ -194,6 +199,7 @@ const router = createBrowserRouter([
           { path: "billing", element: <AdminBilling /> },
           { path: "homepage", element: <AdminHomepage /> },
           { path: "categories", element: <AdminCategories /> },
+          { path: "notifications", element: <Notifications workspace="administration" /> },
           { path: "businesses", element: <AllBusinesses /> },
           { path: "staff-log", element: <StaffLog /> },
           { path: "page-defaults", element: <PageDefaultsPage /> },
