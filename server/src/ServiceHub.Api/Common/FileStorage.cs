@@ -161,4 +161,26 @@ public static partial class ContactGuard
 
     [GeneratedRegex(@"(?<!\d)(?:\+?8[\s.\-]*8[\s.\-]*)?0[\s.\-]*1[\s.\-]*[3-9](?:[\s.\-]*\d){8}(?!\d)")]
     private static partial Regex BdMobile();
+
+    /// <summary>
+    /// Replaces phone numbers, emails and links with a placeholder. Used on text sent to the AI provider (so no
+    /// personal contact details leave the server) and on AI drafts meant for public pages.
+    /// </summary>
+    public static string Redact(string? text, string placeholder = "[লুকানো]")
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        var latin = string.Concat(text.Select(c => c is >= '০' and <= '৯' ? (char)('0' + (c - '০')) : c));
+        // Bangla digits are mapped one-to-one, so positions in `latin` match `text`.
+        var sb = new System.Text.StringBuilder(text);
+        foreach (var m in BdMobile().Matches(latin).Cast<Match>().OrderByDescending(m => m.Index))
+            sb.Remove(m.Index, m.Length).Insert(m.Index, placeholder);
+        var result = Email().Replace(sb.ToString(), placeholder);
+        return Link().Replace(result, placeholder);
+    }
+
+    [GeneratedRegex(@"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+")]
+    private static partial Regex Email();
+
+    [GeneratedRegex(@"(?:https?://|www\.)\S+", RegexOptions.IgnoreCase)]
+    private static partial Regex Link();
 }
