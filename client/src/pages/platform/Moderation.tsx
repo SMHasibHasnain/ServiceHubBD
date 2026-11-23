@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import { api } from "../../api/client";
+import { AiDraftButton } from "../../components/AiDraft";
 import type { Paged, QueueItem, ReportItem, VerificationDetail, VerificationStatus } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Avatar, Badge, Button, EmptyState, ErrorBox, LoadingList, Modal, PAGE_SIZE, PageHeader, Pagination, Segmented, usePage, useToast } from "../../components/ui";
@@ -91,7 +92,7 @@ export function VerificationReview() {
         <div className="flex flex-col gap-6">
           <section className="card p-6">
             <h2 className="mb-1 text-base font-semibold">জমা দেওয়া তথ্য</h2>
-            <p className="mb-4 text-sm text-subtle">জমার মুহূর্তের অপরিবর্তনীয় কপি — মডারেটর ব্যবসার তথ্য সম্পাদনা করেন না।</p>
+            <p className="mb-4 text-sm text-subtle">জমার মুহূর্তের অপরিবর্তনীয় কপি। পরে ব্যবসার তথ্য বদলালেও এটি বদলায় না।</p>
             <dl className="grid gap-3 sm:grid-cols-2">
               {[["নাম", snap.name], ["ক্যাটাগরি", snap.category], ["ঠিকানা", snap.addressLine], ["এলাকা", snap.zone], ["মোবাইল", snap.phone], ["ইমেইল", snap.email],
                 ["হোম সার্ভিস", snap.offersHomeService ? "হ্যাঁ" : "না"], ["কাজের দিন", `${bn(snap.hours?.length ?? 0)} দিন`]]
@@ -100,6 +101,7 @@ export function VerificationReview() {
             {Boolean(snap.description || snap.shortDescription) && <p className="mt-4 whitespace-pre-line text-zinc-700">{String(snap.description || snap.shortDescription)}</p>}
             {snap.services && <><h3 className="mt-5 mb-2 font-semibold">সেবা ({bn(snap.services.length)})</h3>
               <ul className="list-inside list-disc text-[15px] text-zinc-700">{snap.services.map((s) => <li key={s.name}>{s.name}{s.price != null && ` — ৳${bn(s.price)}`}</li>)}</ul></>}
+            {id && <AiVerificationCheck requestId={id} />}
           </section>
 
           <section className="card p-6">
@@ -225,6 +227,7 @@ export function ModerationReports() {
                 <div className="font-semibold">{r.targetType === "review" ? `রিভিউ: “${r.reviewComment ?? "—"}”` : r.targetBusinessName ?? "ব্যবহারকারী"}</div>
                 <div className="text-[15px] text-muted">{REPORT_REASONS[r.reason]}{r.description && ` — ${r.description}`}</div>
                 {r.content && <ReportedContent content={r.content} />}
+                <AiTriage reportId={r.id} />
               </div>
               {r.sameTargetReports > 1 && <Badge tone="red">{bn(r.sameTargetReports)}টি রিপোর্ট</Badge>}
               <Badge tone={PRIORITY[r.severity].tone}>{PRIORITY[r.severity].label}</Badge>
@@ -248,6 +251,66 @@ export function ModerationReports() {
 }
 
 /** The reported notice or gallery photo, so the moderator can judge it without leaving the queue. */
+/**
+ * The AI's look at the submitted text for obvious mismatches. Text only: the documents (IDs, licences) are never sent
+ * to the AI provider. A suggestion only: the moderator decides.
+ */
+function AiVerificationCheck({ requestId }: { requestId: string }) {
+  const check = useMutation({
+    mutationFn: () => api.post<{ summary: string; flags: { severity: string; text: string }[] }>(`/api/moderation/verifications/${requestId}/check`),
+  });
+  const c = check.data;
+  return (
+    <div className="mt-5 flex flex-col gap-2 border-t border-line pt-4">
+      {c ? (
+        <div className="flex flex-col gap-2 text-sm">
+          <div><span className="text-subtle">AI-এর মত: </span>{c.summary}</div>
+          {c.flags.length > 0 ? (
+            <ul className="flex flex-col gap-1.5">
+              {c.flags.map((f, i) => (
+                <li key={i} className="flex items-start gap-2"><Badge tone={URGENCY[f.severity]?.tone ?? "neutral"}>{URGENCY[f.severity]?.label ?? f.severity}</Badge><span>{f.text}</span></li>
+              ))}
+            </ul>
+          ) : <p className="text-muted">স্পষ্ট কোনো অসঙ্গতি পাওয়া যায়নি।</p>}
+          <p className="text-xs text-subtle">শুধু জমা দেওয়া লেখা দেখা হয়েছে, কাগজপত্র নয়। সিদ্ধান্ত আপনার।</p>
+        </div>
+      ) : (
+        <div><AiDraftButton label="AI দিয়ে অসঙ্গতি খুঁজুন" loading={check.isPending} onClick={() => check.mutate()} /></div>
+      )}
+      <ErrorBox error={check.error} />
+    </div>
+  );
+}
+
+const URGENCY: Record<string, { label: string; tone: "red" | "amber" | "neutral" }> = {
+  high: { label: "জরুরি", tone: "red" }, medium: { label: "মাঝারি", tone: "amber" }, low: { label: "কম জরুরি", tone: "neutral" },
+};
+
+/** The AI's suggested urgency and first step for one report. A suggestion only: the moderator decides. */
+function AiTriage({ reportId }: { reportId: string }) {
+  const triage = useMutation({
+    mutationFn: () => api.post<{ urgency: string; reason: string; suggestedAction: string }>(`/api/moderation/reports/${reportId}/triage`),
+  });
+  const t = triage.data;
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      {t ? (
+        <div className="rounded-md border border-line bg-bg px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-subtle">AI-এর মত:</span>
+            <Badge tone={URGENCY[t.urgency]?.tone ?? "neutral"}>{URGENCY[t.urgency]?.label ?? t.urgency}</Badge>
+            <span>{t.reason}</span>
+          </div>
+          {t.suggestedAction && <div className="mt-1 text-muted">আগে দেখুন: {t.suggestedAction}</div>}
+        </div>
+      ) : (
+        <div><AiDraftButton label="AI-এর মত" loading={triage.isPending} onClick={() => triage.mutate()} /></div>
+      )}
+      <ErrorBox error={triage.error} />
+    </div>
+  );
+}
+
 function ReportedContent({ content }: { content: NonNullable<ReportItem["content"]> }) {
   if (content.removed) return <p className="mt-2 text-sm text-subtle">{content.type === "notice" ? "নোটিশটি" : "ছবিটি"} আর পেজে নেই।</p>;
   return (
