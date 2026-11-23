@@ -54,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<StaffAction> StaffActions => Set<StaffAction>();
+    public DbSet<AiUsage> AiUsages => Set<AiUsage>();
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
     public DbSet<PlanEntitlement> PlanEntitlements => Set<PlanEntitlement>();
     public DbSet<BusinessSubscription> BusinessSubscriptions => Set<BusinessSubscription>();
@@ -457,6 +458,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(x => new { x.BusinessId, x.CreatedAt });
             e.HasIndex(x => x.CreatedAt);
             e.Property(x => x.Changes).HasJson();
+        });
+        b.Entity<AiUsage>(e =>
+        {
+            e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => new { x.BusinessId, x.CreatedAt });
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.HasIndex(x => new { x.ClientKey, x.CreatedAt });
+            e.Property(x => x.Feature).HasMaxLength(40);
+            e.Property(x => x.ClientKey).HasMaxLength(64);
         });
         b.Entity<StaffAction>(e =>
         {
