@@ -31,6 +31,60 @@ namespace ServiceHub.Api.Data.Migrations
 
             modelBuilder.HasSequence("invoice_number_seq");
 
+            modelBuilder.Entity("ServiceHub.Api.Domain.Entities.AiUsage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("BusinessId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("business_id");
+
+                    b.Property<string>("ClientKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_key");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Feature")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("feature");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("succeeded");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_usages");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_ai_usages_created_at");
+
+                    b.HasIndex("BusinessId", "CreatedAt")
+                        .HasDatabaseName("ix_ai_usages_business_id_created_at");
+
+                    b.HasIndex("ClientKey", "CreatedAt")
+                        .HasDatabaseName("ix_ai_usages_client_key_created_at");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_ai_usages_user_id_created_at");
+
+                    b.ToTable("ai_usages", (string)null);
+                });
+
             modelBuilder.Entity("ServiceHub.Api.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<long>("Id")
