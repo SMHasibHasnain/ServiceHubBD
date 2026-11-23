@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using ServiceHub.Api.Access;
 using ServiceHub.Api.Common;
 using ServiceHub.Api.Data;
@@ -98,8 +99,46 @@ public record BusinessAnalyticsDto(int Days, DateOnly From, DateOnly To,
 
 [ApiController]
 [Authorize]
-public class AnalyticsController(AppDbContext db, ICurrentUser me, AccessService access, EntitlementService plans) : ControllerBase
+public class AnalyticsController(AppDbContext db, ICurrentUser me, AccessService access, EntitlementService plans,
+    Ai.AiService ai, IMemoryCache cache) : ControllerBase
 {
+    public record InsightDto(string Text);
+
+    private static readonly Dictionary<string, string> KpiLabels = new()
+    {
+        ["bookings"] = "বুকিং", ["completed"] = "সম্পন্ন বুকিং", ["revenue"] = "আয় (টাকা)", ["avg_ticket"] = "গড় বিল (টাকা)",
+        ["completion_rate"] = "সম্পন্নের হার", ["cancellation_rate"] = "বাতিলের হার", ["no_show_rate"] = "গ্রাহক না আসার হার",
+        ["new_customers"] = "নতুন গ্রাহক", ["returning_rate"] = "ফিরে আসা গ্রাহকের হার", ["reviews"] = "নতুন রিভিউ",
+        ["avg_rating"] = "গড় রেটিং", ["response_minutes"] = "বুকিংয়ে সাড়া দিতে গড় সময় (মিনিট)",
+    };
+
+    /// <summary>
+    /// One or two plain sentences on the period's most important change, written by the AI from the same figures as
+    /// <see cref="Business"/> (totals only, no customer data). Cached per business and period for six hours, so viewing
+    /// the analytics page doesn't use the daily AI quota each time. Members only.
+    /// </summary>
+    [HttpGet("api/businesses/{businessId:guid}/analytics/insight")]
+    public async Task<ActionResult<InsightDto>> Insight(Guid businessId, [FromQuery] int? days = null)
+    {
+        await access.RequireBusinessAsync(businessId, P.AnalyticsView);
+        var a = (await Business(businessId, days)).Value!;
+        var key = $"ai-insight:{businessId}:{a.Days}:{a.To:yyyyMMdd}";
+        if (cache.TryGetValue(key, out string? cached) && cached is not null) return new InsightDto(cached);
+
+        static string Fmt(double v) => Math.Round(v, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var facts = new System.Text.StringBuilder($"সময়: গত {a.Days} দিন\n");
+        foreach (var (k, m) in a.Kpis)
+            facts.Append(KpiLabels.GetValueOrDefault(k, k)).Append(": ").Append(Fmt(m.Value)).Append(m.Previous is { } prev ? $" (আগে {Fmt(prev)})" : "").Append('\n');
+        if (a.TopServices.Count > 0)
+            facts.Append("সবচেয়ে বেশি বুক হওয়া সেবা: ").AppendJoin(", ", a.TopServices.Take(3).Select(s => $"{s.Label} {Fmt(s.Value)}")).Append('\n');
+        if (a.StatusMix.Count > 0)
+            facts.Append("অবস্থা: ").AppendJoin(", ", a.StatusMix.Select(s => $"{s.Label} {Fmt(s.Value)}")).Append('\n');
+
+        var text = await ai.InsightAsync(me.RequireId(), businessId, facts.ToString());
+        cache.Set(key, text, TimeSpan.FromHours(6));
+        return new InsightDto(text);
+    }
+
     /// <summary>
     /// Business performance for the last 7/30/90 days, compared with the period before it.
     /// Bookings are bucketed by the day they were received; revenue counts those that are now completed.
