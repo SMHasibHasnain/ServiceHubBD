@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import { api } from "../../api/client";
+import { AiDraftButton, AiDraftNote } from "../../components/AiDraft";
 import type { BookingField, BookingFieldType, PriceType, Service } from "../../api/types";
 import { flattenCategories, useCategories } from "../../components/shared";
 import { Badge, Button, EmptyState, ErrorBox, LoadingList, Modal, PageHeader, Pagination, useClientPage, useToast } from "../../components/ui";
@@ -117,6 +118,15 @@ function ServiceEditor({ businessId, draft, setDraft, onSaved }: { businessId: s
   const setField = (i: number, patch: Partial<Draft["bookingFields"][number]>) =>
     set({ bookingFields: draft.bookingFields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
 
+  const [aiFilled, setAiFilled] = useState(false);
+  const write = useMutation({
+    mutationFn: () => api.post<{ shortDescription: string; description: string }>(`/api/businesses/${businessId}/ai/service`, {
+      name: draft.name, categoryId: Number(draft.categoryId) || null,
+      priceText: draft.priceType === "contact_for_price" || !draft.price ? null : draft.priceType === "range" ? `${draft.price}–${draft.priceMax} টাকা` : `${draft.price} টাকা`,
+      hint: draft.shortDescription || null,
+    }),
+    onSuccess: (d) => { set({ shortDescription: d.shortDescription }); setAiFilled(true); },
+  });
   const save = useMutation({
     mutationFn: () => {
       const body = {
@@ -163,9 +173,14 @@ function ServiceEditor({ businessId, draft, setDraft, onSaved }: { businessId: s
             </div>
           )}
         </div>
-        <label className="label">সংক্ষিপ্ত বিবরণ <span className="text-sm font-normal text-subtle">(ঐচ্ছিক)</span>
-          <textarea className="input" rows={2} maxLength={300} value={draft.shortDescription} onChange={(e) => set({ shortDescription: e.target.value })} />
-        </label>
+        <div className="flex flex-col gap-2">
+          <label className="label">সংক্ষিপ্ত বিবরণ <span className="text-sm font-normal text-subtle">(ঐচ্ছিক)</span>
+            <textarea className="input" rows={2} maxLength={300} value={draft.shortDescription} onChange={(e) => set({ shortDescription: e.target.value })} />
+          </label>
+          {aiFilled && <AiDraftNote />}
+          <ErrorBox error={write.error} />
+          <div><AiDraftButton label="বিবরণ লিখে দিন" loading={write.isPending} disabled={draft.name.trim().length < 2} onClick={() => write.mutate()} /></div>
+        </div>
         <ImageField businessId={businessId} label="সেবার ছবি (ঐচ্ছিক)" value={draft.imageUrl} onChange={(imageUrl) => set({ imageUrl })} hint="পাবলিক পেজে সেবার পাশে দেখাবে" />
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="label">প্রাপ্যতা
