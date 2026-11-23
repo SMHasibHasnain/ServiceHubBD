@@ -39,6 +39,11 @@ builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddScoped<AccessService>();
 builder.Services.AddScoped<ServiceHub.Api.Features.Staff.StaffEdit>();
 builder.Services.AddScoped<ServiceHub.Api.Features.Page.PageDefaults>();
+builder.Services.Configure<ServiceHub.Api.Features.Ai.AiOptions>(config.GetSection(ServiceHub.Api.Features.Ai.AiOptions.Section));
+builder.Services.AddHttpClient<ServiceHub.Api.Features.Ai.IAiClient, ServiceHub.Api.Features.Ai.OpenAiCompatibleClient>();
+builder.Services.AddScoped<ServiceHub.Api.Features.Ai.AiService>();
+builder.Services.AddScoped<ServiceHub.Api.Features.Ai.ChatService>();
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<AuditLogger>();
 builder.Services.AddScoped<Notifier>();
 builder.Services.AddScoped<TokenService>();
@@ -121,6 +126,11 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("uploads", http => RateLimitPartition.GetFixedWindowLimiter(
         http.User.FindFirst("sub")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = uploadsPerMinute, Window = TimeSpan.FromMinutes(1) }));
+    // The chat assistant is open to guests, so it is also limited per minute (the daily limit is in AiService).
+    var chatPerMinute = config.GetValue("RateLimits:AiChatPerMinute", 10);
+    o.AddPolicy("ai_chat", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.User.FindFirst("sub")?.Value ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = chatPerMinute, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
