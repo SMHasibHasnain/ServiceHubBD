@@ -6,6 +6,7 @@ import {
   RotateCw, Trash2, X, Image as ImageIcon,
 } from "lucide-react";
 import { api } from "../../api/client";
+import { AiDraftButton, AiDraftNote, useAiEnabled } from "../../components/AiDraft";
 import type { Faq, GalleryItem, HeaderStyle, Highlight, Notice, PageSection, PageSettings, ThemeKey } from "../../api/types";
 import { Badge, Button, EmptyState, ErrorBox, LinkButton, LoadingList, Modal, PageHeader, Pagination, Segmented, Skeleton, useClientPage, useToast } from "../../components/ui";
 import { SectionTabs } from "../../components/SectionTabs";
@@ -219,11 +220,27 @@ function NoticeEditor({ draft, setDraft, onSaved }: { draft: NoticeDraft; setDra
     onSuccess: () => { toast(draft.id ? "নোটিশ হালনাগাদ হয়েছে।" : "নোটিশ যোগ হয়েছে।"); onSaved(); },
   });
   const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+  const aiOn = useAiEnabled();
+  const [hint, setHint] = useState("");
+  const [aiFilled, setAiFilled] = useState(false);
+  const write = useMutation({
+    mutationFn: () => api.post<{ title: string; body: string }>(`/api/businesses/${biz.id}/ai/notice`, { hint }),
+    onSuccess: (d) => { set({ title: d.title, body: d.body }); setAiFilled(true); },
+  });
   return (
     <Modal open onClose={() => setDraft(null)} title={draft.id ? "নোটিশ সম্পাদনা" : "নতুন নোটিশ"}
       footer={<><Button variant="ghost" onClick={() => setDraft(null)}>বাতিল</Button><Button loading={save.isPending} disabled={draft.title.trim().length < 2 || draft.body.trim().length < 2} onClick={() => save.mutate()}>সংরক্ষণ করুন</Button></>}>
       <div className="flex flex-col gap-4">
-        <ErrorBox error={save.error} />
+        <ErrorBox error={save.error ?? write.error} />
+        {aiOn && (
+          <div className="flex flex-col gap-2 rounded-md border border-line bg-bg p-3">
+            <label className="label">কী জানাতে চান, দু-এক কথায়
+              <input className="input" maxLength={500} value={hint} onChange={(e) => setHint(e.target.value)} placeholder="যেমন: শুক্রবার দোকান বন্ধ, শনিবার থেকে খোলা" />
+            </label>
+            <div><AiDraftButton label="নোটিশ লিখে দিন" loading={write.isPending} disabled={hint.trim().length < 3} onClick={() => write.mutate()} /></div>
+          </div>
+        )}
+        {aiFilled && <AiDraftNote />}
         <label className="label">শিরোনাম
           <input className="input" maxLength={120} value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="যেমন: ঈদ উপলক্ষে ২০% ছাড়" />
         </label>
