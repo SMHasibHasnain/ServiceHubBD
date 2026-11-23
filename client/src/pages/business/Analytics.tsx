@@ -6,7 +6,8 @@ import {
   AnalyticsToolbar, BarList, ChartCard, ColumnChart, Heatmap, KpiTile, LineChart, STATUS_COLOR, SegmentedBar, VIZ,
   fmt, heatmapTable, sliceTable, trendTable, useRange,
 } from "../../components/charts";
-import { EmptyState, ErrorBox, LoadingList, PageHeader } from "../../components/ui";
+import { EmptyState, ErrorBox, LoadingList, PageHeader, Skeleton } from "../../components/ui";
+import { useAiEnabled } from "../../components/AiDraft";
 import { bn } from "../../lib/format";
 import { useBusinessPlan } from "../../lib/billing";
 
@@ -32,6 +33,15 @@ export default function BusinessAnalyticsPage() {
   const allowed = biz?.myPermissions.includes("analytics.view");
   const a = q.data;
   const k = a?.kpis ?? {};
+  const aiOn = useAiEnabled();
+  // One AI-written line about the period; for the business's own team (cached by the server for six hours).
+  const insight = useQuery({
+    queryKey: ["business", businessId, "analytics", "insight", days],
+    queryFn: () => api.get<{ text: string }>(`/api/businesses/${businessId}/analytics/insight`, { days }),
+    enabled: aiOn && !!plan.data && !!allowed && !biz?.staffRole && !!a,
+    retry: false,
+    staleTime: 30 * 60_000,
+  });
 
   if (biz && !allowed) {
     return <EmptyState title="বিশ্লেষণ দেখার অনুমতি নেই" description="মালিক, ম্যানেজার বা বিশ্লেষক ভূমিকার সদস্যরা এই পাতা দেখতে পারেন।" />;
@@ -45,6 +55,12 @@ export default function BusinessAnalyticsPage() {
       <ErrorBox error={q.error} />
       {!a ? <LoadingList rows={3} /> : (
         <div className={`flex flex-col gap-5 transition-opacity ${q.isFetching ? "opacity-60" : ""}`}>
+          {insight.isLoading && insight.fetchStatus !== "idle" && <Skeleton className="h-14" />}
+          {insight.data && (
+            <p className="card px-5 py-4 text-[15px]" aria-live="polite">
+              <span className="text-subtle">এক নজরে (AI): </span>{insight.data.text}
+            </p>
+          )}
           <section aria-label="মূল সূচক" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <KpiTile label="মোট বুকিং" metric={k.bookings} />
             <KpiTile label="সম্পন্ন বুকিং" metric={k.completed} />
