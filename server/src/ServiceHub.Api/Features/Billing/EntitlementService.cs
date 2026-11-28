@@ -92,6 +92,7 @@ public class EntitlementService(AppDbContext db, IOptions<BillingOptions> option
             E.CrmNotes => "গ্রাহকের নোট, VIP ও ট্যাগ",
             E.AutoConfirm => "বুকিং স্বয়ংক্রিয় নিশ্চিতকরণ",
             E.PageLayout => "পাবলিক পেজের সেকশনের ক্রম পরিবর্তন",
+            E.PageBlocks => "পেজে নিজের লেখা, ছবি, কার্ড ও ভিডিও সেকশন",
             _ => "এই সুবিধা",
         };
         throw new PlanLimitException($"{what} {plan.NameBn} প্ল্যানে নেই। প্রো বা বিজনেস প্ল্যানে আপগ্রেড করুন।");
