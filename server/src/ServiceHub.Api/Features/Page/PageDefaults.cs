@@ -45,11 +45,13 @@ public class PageDefaults(AppDbContext db)
 
     /// <summary>The look a business actually gets: its own choice, else the platform default.</summary>
     public async Task<(string Theme, string Header, List<PageSection> Layout)> EffectiveAsync(Business b) =>
-        await EffectiveAsync(b.ThemeKey, b.HeaderStyle, b.PageLayout);
+        await EffectiveAsync(b.ThemeKey, b.HeaderStyle, b.PageLayout, b.PageBlocks);
 
-    public async Task<(string Theme, string Header, List<PageSection> Layout)> EffectiveAsync(string? theme, string? header, List<PageSection>? layout)
+    /// <summary>Owner blocks are placed into the platform default order too, when the owner never saved an order.</summary>
+    public async Task<(string Theme, string Header, List<PageSection> Layout)> EffectiveAsync(string? theme, string? header,
+        List<PageSection>? layout, List<PageBlock>? blocks = null)
     {
         var d = await GetAsync();
-        return (theme ?? d.ThemeKey, header ?? d.HeaderStyle, layout is null ? d.Sections : PageCatalog.Normalize(layout));
+        return (theme ?? d.ThemeKey, header ?? d.HeaderStyle, PageCatalog.Normalize(layout ?? d.Sections, blocks));
     }
 }
