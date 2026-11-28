@@ -16,6 +16,8 @@ public class SeedOptions
     public string? SuperAdminPassword { get; set; }
     public string SuperAdminName { get; set; } = "সুপার এ্যাডমিন";
     public bool SampleZones { get; set; } = true;
+    /// <summary>Fictional demo accounts and businesses for a public demo site (see <see cref="DemoSeeder"/>). Off for a real launch.</summary>
+    public bool DemoData { get; set; }
 }
 
 /// <summary>
@@ -29,8 +31,9 @@ public class DataSeeder(AppDbContext db, IPasswordHasher<User> hasher, ILogger<D
         await SyncAccessCatalogAsync(ct);
         await SeedCategoriesAsync(ct);
         await SyncPlansAsync(ct);
-        if (options.SampleZones) await SeedZonesAsync(ct);
+        if (options.SampleZones || options.DemoData) await SeedZonesAsync(ct);
         await SeedSuperAdminAsync(options, ct);
+        if (options.DemoData) await new DemoSeeder(db, hasher, logger).SeedAsync(ct);
     }
 
     private async Task SyncAccessCatalogAsync(CancellationToken ct)
