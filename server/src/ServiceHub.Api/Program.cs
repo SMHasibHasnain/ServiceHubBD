@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -58,8 +59,17 @@ builder.Services.AddScoped<SubscriptionService>();
 builder.Services.AddHostedService<SubscriptionWorker>();
 builder.Services.AddSingleton<ISmsSender, LoggingSmsSender>();
 builder.Services.Configure<StorageOptions>(config.GetSection(StorageOptions.Section));
-builder.Services.AddSingleton<LocalDiskStorage>();
-builder.Services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalDiskStorage>());
+var useSupabaseStorage = string.Equals(config["Storage:Provider"], "supabase", StringComparison.OrdinalIgnoreCase);
+if (useSupabaseStorage)
+{
+    builder.Services.AddHttpClient<SupabaseStorage>();
+    builder.Services.AddTransient<IFileStorage>(sp => sp.GetRequiredService<SupabaseStorage>());
+}
+else
+{
+    builder.Services.AddSingleton<LocalDiskStorage>();
+    builder.Services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<LocalDiskStorage>());
+}
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
 // ---------- Auth ----------
@@ -133,7 +143,20 @@ builder.Services.AddRateLimiter(o =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = chatPerMinute, Window = TimeSpan.FromMinutes(1) }));
 });
 
+// Behind proxies (Vercel rewrite → Render) the client IP arrives in X-Forwarded-For. ForwardLimit is how many
+// hops from the right to trust; the rate limiter keys on the resulting address.
+var forwardLimit = config.GetValue("ForwardedHeaders:ForwardLimit", 0);
+if (forwardLimit > 0)
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.ForwardLimit = forwardLimit;
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+    });
+
 var app = builder.Build();
+if (forwardLimit > 0) app.UseForwardedHeaders();
 
 if (config.GetValue("Database:MigrateOnStartup", false))
 {
@@ -152,9 +175,9 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference(o => o.WithTitle("ServiceHub BD API"));
 }
 app.UseCors();
-// Uploaded images. nosniff stops a browser from treating an image as HTML or script.
+// Uploaded images (local disk storage only). nosniff stops a browser from treating an image as HTML or script.
 var uploads = app.Services.GetRequiredService<IOptions<StorageOptions>>().Value;
-app.UseStaticFiles(new StaticFileOptions
+if (!useSupabaseStorage) app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(app.Services.GetRequiredService<LocalDiskStorage>().Root),
     RequestPath = "/" + uploads.PublicPath.Trim('/'),
