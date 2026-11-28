@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ServiceHub.Api.Common;
 using ServiceHub.Api.Data;
 using ServiceHub.Api.Domain;
+using ServiceHub.Api.Domain.Entities;
 using ServiceHub.Api.Features.Bookings;
 using ServiceHub.Api.Features.Page;
 using ServiceHub.Api.Features.Services;
@@ -38,7 +39,8 @@ public record PublicBusinessDto(Guid Id, string Name, string Slug, string? Tagli
     string? CancellationPolicy, List<PublicHourDto> Hours,
     List<ServiceDto> Services, Dictionary<short, int> RatingDistribution, List<ReviewDto> LatestReviews,
     string ThemeKey, string HeaderStyle, List<string> Sections, List<PublicNoticeDto> Notices, List<FaqDto> Faqs,
-    List<HighlightDto> Highlights, List<GalleryItemDto> Gallery, List<PublicTeamMemberDto> Team, bool IsVerified);
+    List<HighlightDto> Highlights, List<GalleryItemDto> Gallery, List<PublicTeamMemberDto> Team, bool IsVerified,
+    PageHero Hero, List<PageBlock> Blocks, Dictionary<string, string> SectionTones, decimal? Latitude, decimal? Longitude);
 
 public record PublicNoticeDto(Guid Id, string Title, string Body, bool IsPinned, DateTime CreatedAt, DateTime? ExpiresAt);
 

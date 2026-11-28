@@ -14,7 +14,11 @@ namespace ServiceHub.Api.Features.Businesses;
 /// </summary>
 public class PublicProfileBuilder(AppDbContext db, Page.PageDefaults defaults)
 {
-    public async Task<PublicBusinessDto?> BuildAsync(Expression<Func<Domain.Entities.Business, bool>> where)
+    /// <param name="preview">
+    /// The owner's preview: every section's content and every block (hidden ones and ended offers too) is included, so
+    /// the page designer can show a draft layout live. <c>Sections</c> still lists only what is visible now.
+    /// </param>
+    public async Task<PublicBusinessDto?> BuildAsync(Expression<Func<Domain.Entities.Business, bool>> where, bool preview = false)
     {
         var b = await db.Businesses.AsNoTracking()
             .Include(x => x.Category).Include(x => x.Zone).Include(x => x.Hours).Include(x => x.BookingSettings)
@@ -26,7 +30,7 @@ public class PublicProfileBuilder(AppDbContext db, Page.PageDefaults defaults)
             .GroupBy(r => r.Rating).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
         for (short s = 1; s <= 5; s++) distribution.TryAdd(s, 0);
 
-        var page = await LoadPageAsync(b);
+        var page = await LoadPageAsync(b, preview);
         var services = b.Services.OrderByDescending(s => s.IsFeatured).ThenBy(s => s.FeaturedOrder).ThenBy(s => s.Name)
             .Select(s => ServicesController.ToDto(s, includeInternal: false)).ToList();
 
@@ -38,18 +42,25 @@ public class PublicProfileBuilder(AppDbContext db, Page.PageDefaults defaults)
             services, distribution.OrderByDescending(kv => kv.Key).ToDictionary(kv => kv.Key, kv => kv.Value),
             await ReviewsQuery(b.Id).Take(5).ToListAsync(),
             page.Theme, page.Header, page.Sections, page.Notices, page.Faqs, page.Highlights, page.Gallery, page.Team,
-            b.VerificationStatus == VerificationStatus.Approved);
+            b.VerificationStatus == VerificationStatus.Approved,
+            b.PageHero ?? new Domain.Entities.PageHero(), page.Blocks, page.Tones, b.Latitude, b.Longitude);
     }
 
     private record PageContent(string Theme, string Header, List<string> Sections, List<PublicNoticeDto> Notices, List<FaqDto> Faqs,
-        List<HighlightDto> Highlights, List<GalleryItemDto> Gallery, List<PublicTeamMemberDto> Team);
+        List<HighlightDto> Highlights, List<GalleryItemDto> Gallery, List<PublicTeamMemberDto> Team,
+        List<Domain.Entities.PageBlock> Blocks, Dictionary<string, string> Tones);
 
     /// <summary>Owner-controlled page content. Hidden sections are not loaded at all, so they can't leak.</summary>
-    private async Task<PageContent> LoadPageAsync(Domain.Entities.Business b)
+    private async Task<PageContent> LoadPageAsync(Domain.Entities.Business b, bool preview)
     {
         var (theme, header, layout) = await defaults.EffectiveAsync(b);
-        bool Show(string key) => PageCatalog.IsVisible(layout, key);
+        bool Show(string key) => preview || PageCatalog.IsVisible(layout, key);
         var now = DateTime.UtcNow;
+        // An offer runs through its last day in Dhaka.
+        var today = DateOnly.FromDateTime(now.AddHours(6));
+        var blocks = (b.PageBlocks ?? []).Where(x => preview ||
+            (PageCatalog.IsVisible(layout, PageCatalog.BlockKey(x.Id)) && !(x.Type == PageCatalog.BlockOffer && x.EndsOn < today))).ToList();
+        var shownBlocks = blocks.Select(x => PageCatalog.BlockKey(x.Id)).ToHashSet();
 
         var notices = Show(PageCatalog.Notices)
             ? await db.BusinessNotices.AsNoTracking()
@@ -77,8 +88,10 @@ public class PublicProfileBuilder(AppDbContext db, Page.PageDefaults defaults)
             : [];
 
         // Only visible sections are listed, in the owner's order; the client also skips empty ones.
-        var sections = layout.Where(s => s.Visible).Select(s => s.Key).ToList();
-        return new PageContent(theme, header, sections, notices, faqs, highlights, gallery, team);
+        var sections = layout.Where(s => s.Visible && (!s.Key.StartsWith(PageCatalog.BlockPrefix) || shownBlocks.Contains(s.Key)))
+            .Select(s => s.Key).ToList();
+        var tones = layout.Where(s => s.Tone is not null).ToDictionary(s => s.Key, s => s.Tone!);
+        return new PageContent(theme, header, sections, notices, faqs, highlights, gallery, team, blocks, tones);
     }
 
     public IQueryable<ReviewDto> ReviewsQuery(Guid businessId, short? rating = null) =>
