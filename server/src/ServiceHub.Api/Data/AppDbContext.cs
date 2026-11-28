@@ -175,6 +175,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.ThemeKey).HasMaxLength(30);
             e.Property(x => x.HeaderStyle).HasMaxLength(30);
             e.Property(x => x.PageLayout).HasJson();
+            e.Property(x => x.PageHero).HasJson();
+            e.Property(x => x.PageBlocks).HasJson();
             e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Category).WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Zone).WithMany().HasForeignKey(x => x.ZoneId).OnDelete(DeleteBehavior.SetNull);

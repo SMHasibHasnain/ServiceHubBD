@@ -44,6 +44,10 @@ public class Business : ITimestamped
     public string? HeaderStyle { get; set; }
     /// <summary>Order and visibility of public page sections. Unknown keys are dropped and missing ones appended on read.</summary>
     public List<PageSection>? PageLayout { get; set; }
+    /// <summary>Top of the public page: layout and the owner's own headline and button text. Null = signboard, no extra text.</summary>
+    public PageHero? PageHero { get; set; }
+    /// <summary>Owner-made page blocks (offer, map, text, image + text, cards, call to action, video). Placed by <c>PageLayout</c> as "block:{id}".</summary>
+    public List<PageBlock>? PageBlocks { get; set; }
     public short? HealthScore { get; set; }
     public DateTime? HealthScoreUpdatedAt { get; set; }
     public Guid? OnboardedBy { get; set; }
@@ -197,7 +201,22 @@ public class ServiceBookingField
 // ---------- Public page content (owner-customisable) ----------
 
 /// <summary>One entry of <see cref="Business.PageLayout"/>.</summary>
-public record PageSection(string Key, bool Visible);
+/// <summary>One entry of the page order: a built-in section key or "block:{id}". Tone = band colour (null = automatic).</summary>
+public record PageSection(string Key, bool Visible, string? Tone = null);
+
+/// <summary>The page's top section. Layout: signboard, photo (full-width cover) or split (text beside the photo).</summary>
+public record PageHero(string Layout = "signboard", string? Headline = null, string? Subheadline = null, string? CtaLabel = null,
+    bool ShowServicesLink = true);
+
+/// <summary>
+/// An owner-made page block. Which fields apply depends on <see cref="Type"/> (see <c>PageCatalog.BlockTypes</c>).
+/// Every button goes to booking on the platform (optionally a chosen service); blocks never link elsewhere.
+/// </summary>
+public record PageBlock(string Id, string Type, string? Eyebrow = null, string? Title = null, string? Body = null,
+    string? ImageUrl = null, string? ImageSide = null, string? Badge = null, DateOnly? EndsOn = null, string? ButtonLabel = null,
+    Guid? ServiceId = null, string? VideoUrl = null, List<PageCard>? Cards = null);
+
+public record PageCard(string IconKey, string Title, string? Body = null);
 
 /// <summary>A post on the business's notice board (offers, holidays, news). Shown while published and not expired.</summary>
 public class BusinessNotice : ITimestamped
