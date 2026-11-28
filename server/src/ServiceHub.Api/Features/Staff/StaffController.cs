@@ -179,7 +179,7 @@ public class StaffController(AppDbContext db, ICurrentUser me, AccessService acc
         ["Phone"] = "ফোন", ["Email"] = "ইমেইল", ["WebsiteUrl"] = "ওয়েবসাইট", ["FacebookUrl"] = "ফেসবুক",
         ["AddressLine"] = "ঠিকানা", ["ZoneId"] = "এলাকা", ["CategoryId"] = "ক্যাটাগরি", ["CoverageNote"] = "সেবার এলাকা",
         ["LogoUrl"] = "লোগো", ["CoverUrl"] = "কভার ছবি", ["ThemeKey"] = "থিম", ["HeaderStyle"] = "হেডারের ধরন",
-        ["PageLayout"] = "সেকশন", ["DeletedAt"] = "মুছে ফেলার সময়", ["Status"] = "অবস্থা", ["Languages"] = "ভাষা",
+        ["PageLayout"] = "সেকশন", ["PageHero"] = "পেজের উপরের অংশ", ["PageBlocks"] = "পেজের নিজস্ব সেকশন", ["DeletedAt"] = "মুছে ফেলার সময়", ["Status"] = "অবস্থা", ["Languages"] = "ভাষা",
         ["OffersHomeService"] = "হোম সার্ভিস", ["OffersEmergencyService"] = "জরুরি সেবা", ["EstablishedYear"] = "প্রতিষ্ঠার বছর",
         ["Price"] = "দাম", ["PriceMax"] = "সর্বোচ্চ দাম", ["PriceType"] = "দামের ধরন", ["DurationMinutes"] = "সময় (মিনিট)",
         ["ImageUrl"] = "ছবি", ["IsFeatured"] = "ফিচার্ড", ["Availability"] = "পাওয়া যায়", ["Title"] = "শিরোনাম",
