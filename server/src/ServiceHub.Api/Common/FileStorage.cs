@@ -14,6 +14,23 @@ public class StorageOptions
     public string PublicPath { get; set; } = "/uploads";
 
     public int MaxImageBytes { get; set; } = 5 * 1024 * 1024;
+
+    /// <summary>"local" (files on this server's disk) or "supabase" (Supabase Storage, for hosts without a lasting disk).</summary>
+    public string Provider { get; set; } = "local";
+
+    public SupabaseStorageOptions Supabase { get; set; } = new();
+}
+
+public class SupabaseStorageOptions
+{
+    /// <summary>Project URL, e.g. https://abcd.supabase.co</summary>
+    public string Url { get; set; } = "";
+
+    /// <summary>The service_role key. Secret: environment variable only, never in appsettings.</summary>
+    public string ServiceKey { get; set; } = "";
+
+    /// <summary>A public bucket.</summary>
+    public string Bucket { get; set; } = "uploads";
 }
 
 /// <summary>
@@ -75,6 +92,79 @@ public partial class LocalDiskStorage : IFileStorage
         if (parts.Length != 2 || !parts.All(p => SafeSegment().IsMatch(p.Replace(".", "")))) return null;
         var full = Path.GetFullPath(Path.Combine(_root, parts[0], parts[1]));
         return full.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? full : null;
+    }
+
+    [GeneratedRegex("^[a-zA-Z0-9-]{1,64}$")]
+    private static partial Regex SafeSegment();
+}
+
+/// <summary>
+/// Supabase Storage through its REST API. Files go to a public bucket and the returned URL is the bucket's
+/// public https link, which <see cref="ImageUrls.IsAllowed"/> accepts like any https image.
+/// </summary>
+public partial class SupabaseStorage : IFileStorage
+{
+    private readonly HttpClient _http;
+    private readonly string _objectBase;
+    private readonly string _publicBase;
+    private readonly ILogger<SupabaseStorage> _logger;
+
+    public SupabaseStorage(HttpClient http, IOptions<StorageOptions> options, ILogger<SupabaseStorage> logger)
+    {
+        _logger = logger;
+        var o = options.Value.Supabase;
+        if (string.IsNullOrWhiteSpace(o.Url) || string.IsNullOrWhiteSpace(o.ServiceKey) || string.IsNullOrWhiteSpace(o.Bucket))
+            throw new InvalidOperationException("Storage:Provider is \"supabase\" but Storage:Supabase:Url, ServiceKey or Bucket is missing.");
+        var root = o.Url.TrimEnd('/');
+        _objectBase = $"{root}/storage/v1/object/{o.Bucket}";
+        _publicBase = $"{root}/storage/v1/object/public/{o.Bucket}";
+        _http = http;
+        _http.DefaultRequestHeaders.Authorization = new("Bearer", o.ServiceKey);
+        _http.DefaultRequestHeaders.Add("apikey", o.ServiceKey);
+    }
+
+    public async Task<string> SaveAsync(Stream content, string folder, string extension, CancellationToken ct = default)
+    {
+        if (!SafeSegment().IsMatch(folder) || !SafeSegment().IsMatch(extension))
+            throw new ArgumentException("Invalid folder or extension.");
+        var key = $"{folder}/{Guid.CreateVersion7():N}.{extension}";
+        using var body = new StreamContent(content);
+        body.Headers.ContentType = new(extension switch { "jpg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp", _ => "application/octet-stream" });
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{_objectBase}/{key}") { Content = body };
+        request.Headers.Add("cache-control", "31536000");
+        request.Headers.Add("x-upsert", "false");
+        using var response = await _http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Supabase Storage upload failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync(ct)}");
+        return $"{_publicBase}/{key}";
+    }
+
+    public async Task DeleteAsync(string url, CancellationToken ct = default)
+    {
+        var key = ToKey(url);
+        if (key is null) return;
+        // Callers delete after the database change is saved, so a failed delete only leaves an orphan file:
+        // log it instead of failing the request.
+        try
+        {
+            using var response = await _http.DeleteAsync($"{_objectBase}/{key}", ct);
+            if (!response.IsSuccessStatusCode && response.StatusCode != System.Net.HttpStatusCode.NotFound)
+                _logger.LogWarning("Supabase Storage delete of {Key} failed: {Status}", key, (int)response.StatusCode);
+        }
+        catch (HttpRequestException e)
+        {
+            _logger.LogWarning(e, "Supabase Storage delete of {Key} failed", key);
+        }
+    }
+
+    public bool Owns(string url, string folder) => url.StartsWith($"{_publicBase}/{folder}/", StringComparison.Ordinal) && ToKey(url) is not null;
+
+    private string? ToKey(string url)
+    {
+        if (!url.StartsWith(_publicBase + "/", StringComparison.Ordinal)) return null;
+        var parts = url[(_publicBase.Length + 1)..].Split('/');
+        return parts.Length == 2 && parts.All(p => SafeSegment().IsMatch(p.Replace(".", ""))) && !parts[1].StartsWith('.')
+            ? $"{parts[0]}/{parts[1]}" : null;
     }
 
     [GeneratedRegex("^[a-zA-Z0-9-]{1,64}$")]
