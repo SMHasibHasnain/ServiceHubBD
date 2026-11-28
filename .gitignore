@@ -6,6 +6,7 @@
 # dotenv files
 .env
 PROJECT_CONTEXT.md
+DEPLOYMENT.md
 docs/
 # uploaded images (local disk storage)
 App_Data/
