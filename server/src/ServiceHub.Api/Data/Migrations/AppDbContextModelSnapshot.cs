@@ -631,6 +631,14 @@ namespace ServiceHub.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
+                    b.Property<string>("PageBlocks")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("page_blocks");
+
+                    b.Property<string>("PageHero")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("page_hero");
+
                     b.Property<string>("PageLayout")
                         .HasColumnType("jsonb")
                         .HasColumnName("page_layout");
