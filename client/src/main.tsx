@@ -152,7 +152,7 @@ const router = createBrowserRouter([
           {
             path: "page", element: <PageDesign />,
             children: [
-              { index: true, element: <Navigate to="notices" replace /> },
+              { index: true, element: <Navigate to="look" replace /> },
               { path: "notices", element: <PageNotices /> },
               { path: "look", element: <PageLook /> },
               { path: "gallery", element: <PageGallery /> },

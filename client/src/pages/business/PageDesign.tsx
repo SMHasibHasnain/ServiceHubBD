@@ -2,19 +2,19 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { Link, Outlet } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ExternalLink, Eye, EyeOff, ImagePlus, Lock, Megaphone, Pencil, Pin, Plus,
-  RotateCw, Trash2, X, Image as ImageIcon,
+  ArrowLeft, ArrowRight, ExternalLink, Eye, EyeOff, ImagePlus, Lock, Megaphone, Pencil, Pin, Plus, RotateCw, Trash2, X,
 } from "lucide-react";
 import { api } from "../../api/client";
 import { AiDraftButton, AiDraftNote, useAiEnabled } from "../../components/AiDraft";
-import type { Faq, GalleryItem, HeaderStyle, Highlight, Notice, PageSection, PageSettings, ThemeKey } from "../../api/types";
+import type { Faq, GalleryItem, Highlight, Notice, PageSection, PageSettings } from "../../api/types";
 import { Badge, Button, EmptyState, ErrorBox, LinkButton, LoadingList, Modal, PageHeader, Pagination, Segmented, Skeleton, useClientPage, useToast } from "../../components/ui";
 import { SectionTabs } from "../../components/SectionTabs";
 import { FilePicker, useImageUpload } from "../../components/ImageUpload";
 import { UNLIMITED, useBusinessPlan } from "../../lib/billing";
 import { bn, dateShort } from "../../lib/format";
-import { HEADER_STYLES, HIGHLIGHT_ICONS, SECTIONS, THEMES } from "../../lib/page";
+import { HIGHLIGHT_ICONS } from "../../lib/page";
 import { useBiz } from "./Dashboard";
+import { PageBuilder } from "./PageBuilder";
 
 const PageDataContext = createContext<PageSettings | null>(null);
 const usePageData = () => useContext(PageDataContext)!;
@@ -30,14 +30,14 @@ export default function PageDesignLayout() {
   if (!biz) return <Skeleton className="h-96" />;
   return (
     <>
-      <PageHeader title="পেজ সাজান" subtitle="আপনার পাবলিক পেজের রং, সেকশন, নোটিশ, ছবি ও তথ্য। পরিবর্তন সাথে সাথে পেজে দেখা যাবে।"
+      <PageHeader title="পেজ সাজান" subtitle="আপনার পাবলিক পেজই আপনার ওয়েবসাইট: উপরের অংশ, অফার, ছবি, সেকশনের ক্রম আর রং নিজের মতো সাজান।"
         actions={<>
           <Button onClick={() => setPreviewing(true)}><Eye className="size-4" aria-hidden />প্রিভিউ দেখুন</Button>
           {biz.status === "published" && <LinkButton to={`/b/${biz.slug}`} variant="outline" target="_blank"><ExternalLink className="size-4" aria-hidden />পাবলিক পেজ</LinkButton>}
         </>} />
       {previewing && <PreviewOverlay onClose={() => setPreviewing(false)} />}
       <SectionTabs label="পেজ সাজানোর অংশ" items={[
-        { to: "notices", label: "নোটিশ বোর্ড" }, { to: "look", label: "থিম ও সেকশন" }, { to: "gallery", label: "গ্যালারি" },
+        { to: "look", label: "ডিজাইন ও সেকশন" }, { to: "notices", label: "নোটিশ বোর্ড" }, { to: "gallery", label: "গ্যালারি" },
         { to: "content", label: "প্রশ্নোত্তর ও বিশেষত্ব" }, { to: "team", label: "টিম" },
       ]} />
       <ErrorBox error={page.error} />
@@ -49,10 +49,8 @@ export default function PageDesignLayout() {
 }
 
 export const PageNotices = () => <NoticesTab page={usePageData()} />;
-export function PageLook() {
-  const page = usePageData();
-  return <LookTab key={JSON.stringify([page.themeKey, page.headerStyle, page.sections])} page={page} />;
-}
+/** The landing page designer (route "look", shown first). */
+export const PageLook = () => <PageBuilder page={usePageData()} />;
 export const PageGallery = () => <GalleryTab page={usePageData()} />;
 export function PageContent() {
   const page = usePageData();
@@ -260,83 +258,6 @@ function NoticeEditor({ draft, setDraft, onSaved }: { draft: NoticeDraft; setDra
 }
 
 // ---------- theme & sections ----------
-
-function LookTab({ page }: { page: PageSettings }) {
-  const [theme, setTheme] = useState<ThemeKey>(page.themeKey);
-  const [header, setHeader] = useState<HeaderStyle>(page.headerStyle);
-  const [sections, setSections] = useState<PageSection[]>(page.sections);
-  const appearance = useSave<{ themeKey: ThemeKey; headerStyle: HeaderStyle }>("page/appearance", "put", "থিম সংরক্ষিত হয়েছে।");
-  const layout = useSave<{ sections: PageSection[] }>("page/layout", "put", "সেকশন সংরক্ষিত হয়েছে।");
-  const { limit, loaded } = useLimit("page.layout");
-  const canReorder = !loaded || !!limit;
-  const move = (i: number, by: number) => {
-    const next = [...sections];
-    [next[i], next[i + by]] = [next[i + by], next[i]];
-    setSections(next);
-  };
-
-  return (
-    <div className="flex flex-col gap-5">
-      <section className="card flex flex-col gap-4 p-6">
-        <h2 className="text-base font-semibold">থিমের রং</h2>
-        <div role="radiogroup" aria-label="থিমের রং" className="flex flex-wrap gap-3">
-          {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
-            <button key={k} role="radio" aria-checked={theme === k} onClick={() => setTheme(k)}
-              className={`flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-medium ${theme === k ? "border-ink ring-2 ring-ink/10" : "border-line hover:border-zinc-400"}`}>
-              <span className="flex size-6 items-center justify-center rounded-full text-white" style={{ background: THEMES[k].accent }}>{theme === k && <Check className="size-3.5" aria-hidden />}</span>
-              {THEMES[k].label}
-            </button>
-          ))}
-        </div>
-        <h3 className="mt-2 font-semibold">হেডারের ধরন</h3>
-        <div role="radiogroup" aria-label="হেডারের ধরন" className="grid gap-3 sm:grid-cols-2">
-          {(Object.keys(HEADER_STYLES) as HeaderStyle[]).map((k) => (
-            <button key={k} role="radio" aria-checked={header === k} onClick={() => setHeader(k)}
-              className={`flex flex-col gap-2 rounded-md border p-3 text-left transition-colors duration-150 ${header === k ? "border-ink ring-2 ring-ink/10" : "border-line hover:border-zinc-400"}`}>
-              {/* Matches the real header: a solid theme colour, or the cover photo (shown as a neutral photo slot). */}
-              <span className="flex h-14 w-full items-center justify-center rounded text-zinc-400" style={{ background: k === "color" ? THEMES[theme].accent : "var(--color-zinc-200)" }} aria-hidden>
-                {k !== "color" && <ImageIcon className="size-5" />}
-              </span>
-              <span className="font-medium">{HEADER_STYLES[k].label}</span>
-              <span className="text-sm text-subtle">{HEADER_STYLES[k].hint}</span>
-            </button>
-          ))}
-        </div>
-        <ErrorBox error={appearance.error} />
-        <div><Button loading={appearance.isPending} onClick={() => appearance.mutate({ themeKey: theme, headerStyle: header })}>সংরক্ষণ করুন</Button></div>
-        <p className="text-sm text-subtle">যাচাইকৃত ব্যাজ, রেটিং, রিভিউ ও বুকিং বাটন সব পেজে একই রকম থাকে, যাতে গ্রাহক সহজে বিশ্বাস করতে পারেন।</p>
-      </section>
-
-      <section className="card flex flex-col gap-4 p-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="mr-auto text-base font-semibold">সেকশন</h2>
-          {loaded && !limit && <UpgradeLink>ক্রম বদলাতে প্রো প্ল্যান লাগবে</UpgradeLink>}
-        </div>
-        <p className="-mt-2 text-sm text-muted">কোন সেকশন দেখাবে আর কোনটা আগে আসবে ঠিক করুন। খালি সেকশন পেজে এমনিতেই দেখায় না।</p>
-        <ol className="flex flex-col divide-y divide-zinc-100 rounded-md border border-line">
-          {sections.map((s, i) => {
-            const meta = SECTIONS[s.key];
-            return (
-              <li key={s.key} className={`flex min-h-14 items-center gap-2 px-3 ${s.visible ? "" : "bg-zinc-50 text-subtle"}`}>
-                <span className="w-6 text-center text-sm text-subtle">{bn(i + 1)}</span>
-                <span className="mr-auto font-medium">{meta.label}</span>
-                {meta.hideable ? (
-                  <Button size="sm" variant="ghost" onClick={() => setSections(layoutWith(sections, s.key, !s.visible))} aria-pressed={!s.visible}>
-                    {s.visible ? <><Eye className="size-4" aria-hidden />দেখাচ্ছে</> : <><EyeOff className="size-4" aria-hidden />লুকানো</>}
-                  </Button>
-                ) : <span className="px-2 text-xs text-subtle">সবসময় দেখায়</span>}
-                <Button size="sm" variant="ghost" disabled={!canReorder || i === 0} onClick={() => move(i, -1)} aria-label={`${meta.label} উপরে নিন`}><ArrowUp className="size-4" aria-hidden /></Button>
-                <Button size="sm" variant="ghost" disabled={!canReorder || i === sections.length - 1} onClick={() => move(i, 1)} aria-label={`${meta.label} নিচে নিন`}><ArrowDown className="size-4" aria-hidden /></Button>
-              </li>
-            );
-          })}
-        </ol>
-        <ErrorBox error={layout.error} />
-        <div><Button loading={layout.isPending} onClick={() => layout.mutate({ sections })}>সংরক্ষণ করুন</Button></div>
-      </section>
-    </div>
-  );
-}
 
 // ---------- gallery ----------
 
