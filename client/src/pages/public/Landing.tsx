@@ -123,37 +123,40 @@ function Hero({ d, categories }: { d: Data; categories: Category[] }) {
     <>
       <section className="relative overflow-hidden bg-primary text-cream">
         <PetalPattern />
-        <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-7 px-4 pt-20 pb-20 text-center sm:px-6 md:pt-24 md:pb-24">
+        <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-14 pb-14 text-center sm:gap-7 sm:px-6 sm:pt-20 sm:pb-20 md:pt-24 md:pb-24">
           <Opt v={str(d, "eyebrow")}>{(v) => (
             <p className="flex items-center gap-3 text-[15px] font-semibold text-marigold"><Rosette className="size-5" />{v}<Rosette className="size-5" /></p>
           )}</Opt>
-          <h1 className="text-[44px] leading-[1.06] font-extrabold tracking-[-0.01em] sm:text-6xl lg:text-[84px]">
+          <h1 className="text-[40px] leading-[1.08] min-[400px]:text-[44px] font-extrabold tracking-[-0.01em] sm:text-6xl lg:text-[84px]">
             {str(d, "titleLine1")}
             {str(d, "titleLine2").trim() && <><br /><span className="painted mt-3 inline-block text-[1.18em] text-marigold">{str(d, "titleLine2")}</span></>}
           </h1>
-          <Opt v={str(d, "subtitle")}>{(v) => <p className="max-w-2xl text-lg text-pretty whitespace-pre-line text-[#cfd8ea] sm:text-xl">{v}</p>}</Opt>
+          <Opt v={str(d, "subtitle")}>{(v) => <p className="max-w-2xl text-[17px] text-pretty whitespace-pre-line text-[#cfd8ea] sm:text-xl">{v}</p>}</Opt>
 
+          {/* Mobile: input and button stacked in a rounded panel. From sm: one pill with the button inside. */}
           <form role="search" onSubmit={submit}
-            className="flex w-full max-w-2xl flex-wrap gap-1.5 rounded-full bg-cream p-1.5 text-left shadow-[0_0_0_3px_var(--color-marigold)]">
-            <label className="flex min-h-14 min-w-0 flex-[1_1_220px] items-center gap-3 px-4">
+            className="flex w-full max-w-2xl flex-col gap-1.5 rounded-[22px] bg-cream p-1.5 text-left shadow-[0_0_0_3px_var(--color-marigold)] sm:flex-row sm:rounded-full">
+            <label className="flex min-h-13 min-w-0 flex-1 items-center gap-3 px-3.5 sm:min-h-14 sm:px-4">
               <Search className="size-5 shrink-0 text-primary" aria-hidden />
               <span className="sr-only">কী সেবা খুঁজছেন</span>
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={str(d, "searchPlaceholder")}
-                className="w-full min-w-0 bg-transparent text-lg text-ink outline-none placeholder:text-[#8a8170]" />
+                className="w-full min-w-0 bg-transparent text-[17px] text-ink outline-none placeholder:text-[#8a8170] sm:text-lg" />
             </label>
-            <button className="min-h-14 flex-[1_0_auto] rounded-full bg-paint-red px-9 font-display text-xl font-semibold text-cream transition-colors duration-150 hover:bg-paint-red-hover sm:flex-none">{str(d, "searchButton") || "খুঁজুন"}</button>
+            <button className="min-h-12 rounded-[16px] bg-paint-red px-9 font-display text-lg font-semibold text-cream transition-colors duration-150 hover:bg-paint-red-hover sm:min-h-14 sm:rounded-full sm:text-xl">{str(d, "searchButton") || "খুঁজুন"}</button>
           </form>
 
           {categories.length > 0 && (
-            <p className="text-[15px] text-[#cfd8ea]">
-              {str(d, "popularLabel")}{" "}
-              {categories.slice(0, 5).map((c, i) => (
-                <span key={c.id}>
-                  {i > 0 && " · "}
-                  <Link to={`/search?categoryId=${c.id}`} className="text-cream underline decoration-marigold/50 underline-offset-4 transition-colors duration-150 hover:text-marigold">{c.nameBn}</Link>
-                </span>
-              ))}
-            </p>
+            <div className="flex flex-col items-center gap-2.5 sm:flex-row sm:flex-wrap sm:justify-center">
+              <Opt v={str(d, "popularLabel")}>{(v) => <span className="text-[15px] text-[#cfd8ea]">{v}</span>}</Opt>
+              <ul className="flex flex-wrap justify-center gap-2">
+                {categories.slice(0, 5).map((c) => (
+                  <li key={c.id}>
+                    <Link to={`/search?categoryId=${c.id}`}
+                      className="inline-flex min-h-9 items-center rounded-full border-[1.5px] border-cream/25 px-3.5 text-[15px] text-cream transition-colors duration-150 hover:border-marigold hover:bg-marigold hover:text-ink">{c.nameBn}</Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       </section>
@@ -216,8 +219,8 @@ function Steps({ d }: { d: Data }) {
 
 function Featured({ d, items, loading }: { d: Data; items: BusinessCard[]; loading: boolean }) {
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-20 pb-24 sm:px-6">
-      <div className="mb-10 flex flex-wrap items-end justify-between gap-3">
+    <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-24">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-3 sm:mb-10">
         <div>
           <Opt v={str(d, "eyebrow")}>{(v) => <span className="block font-painted text-2xl text-paint-red">{v}</span>}</Opt>
           <h2 className="text-[32px] leading-tight font-semibold text-primary sm:text-[40px]">{str(d, "title")}</h2>
@@ -229,7 +232,14 @@ function Featured({ d, items, loading }: { d: Data; items: BusinessCard[]; loadi
       {loading ? (
         <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-80" />)}</div>
       ) : items.length ? (
-        <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">{items.map((b) => <BusinessCardView key={b.id} b={b} />)}</div>
+        // Phones: a swipeable row (the next card peeks in); from sm: the grid. Padding leaves room for the card shadow.
+        <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pr-6 pb-3 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-7 sm:overflow-visible sm:p-0 lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
+          {items.map((b) => (
+            <li key={b.id} className={`flex shrink-0 snap-start flex-col sm:w-auto [&>article]:flex-1 ${items.length > 1 ? "w-[84%]" : "w-[calc(100%-6px)]"}`}>
+              <BusinessCardView b={b} />
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="signboard items-center gap-3 p-10 text-center">
           <Rosette className="size-10" />
@@ -491,8 +501,8 @@ function ShopShowcase({ d, businesses }: { d: Data; businesses: BusinessCard[] }
   const hover = { onMouseEnter: () => setHovering(true), onMouseLeave: () => setHovering(false), onFocus: () => setHovering(true), onBlur: () => setHovering(false) };
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pt-20 pb-24 sm:px-6" aria-labelledby="shop-title">
-      <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+    <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-24" aria-labelledby="shop-title">
+      <div className="grid items-center gap-10 sm:gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="flex min-w-0 flex-col gap-5" {...hover}>
           <div>
             <Opt v={str(d, "eyebrow")}>{(v) => <span className="block font-painted text-2xl text-paint-red">{v}</span>}</Opt>
@@ -500,11 +510,12 @@ function ShopShowcase({ d, businesses }: { d: Data; businesses: BusinessCard[] }
           </div>
           <Opt v={str(d, "body")}>{(v) => <p className="whitespace-pre-line text-muted">{v}</p>}</Opt>
           {count > 1 && (
-            <ul className="flex flex-col gap-2">
+            // Phones: a swipeable row of tabs; from lg: a column beside the shop.
+            <ul className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0 [&::-webkit-scrollbar]:hidden">
               {businesses.map((x, i) => (
-                <li key={x.id}>
+                <li key={x.id} className="w-[75%] shrink-0 snap-start sm:w-[45%] lg:w-auto">
                   <button type="button" onClick={() => setIndex(i)} aria-pressed={i === current}
-                    className={`flex w-full items-center gap-3 rounded-md border-[1.5px] px-3 py-2.5 text-left transition-colors duration-150 ${i === current ? "border-ink bg-paper" : "border-transparent hover:border-sand hover:bg-paper/60"}`}>
+                    className={`flex w-full items-center gap-3 rounded-md border-[1.5px] px-3 py-2.5 text-left transition-colors duration-150 ${i === current ? "border-ink bg-paper" : "border-sand bg-paper/50 hover:bg-paper lg:border-transparent lg:bg-transparent lg:hover:border-sand lg:hover:bg-paper/60"}`}>
                     <CategoryTile id={x.categoryId} name={x.categoryName} className="size-10 text-xl" />
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate font-display text-lg font-semibold ${i === current ? "text-paint-red" : "text-primary"}`}>{x.name}</span>
@@ -527,35 +538,38 @@ function ShopShowcase({ d, businesses }: { d: Data; businesses: BusinessCard[] }
         <div className="order-first mx-auto w-full max-w-[620px] lg:order-none" {...hover}>
           <div key={b.id} className="sign-swap">
             {/* Signboard */}
-            <div className="relative z-20 mx-3 rounded-md border-4 border-marigold bg-primary px-12 py-4 text-center shadow-[0_6px_0_var(--color-night)] sm:mx-8">
-              <Rosette className="absolute top-1/2 left-3 size-7 -translate-y-1/2" />
-              <Rosette color="#e9b24a" className="absolute top-1/2 right-3 size-7 -translate-y-1/2" />
-              <Link to={`/b/${b.slug}`} className="block truncate font-display text-[26px] leading-tight font-extrabold text-cream hover:text-marigold sm:text-[32px]">{b.name}</Link>
-              {b.categoryName && <span className="block truncate font-painted text-xl text-marigold">{b.categoryName}</span>}
+            <div className="relative z-20 mx-2 rounded-md border-4 border-marigold bg-primary px-10 py-3 text-center shadow-[0_5px_0_var(--color-night)] sm:mx-8 sm:px-12 sm:py-4 sm:shadow-[0_6px_0_var(--color-night)]">
+              <Rosette className="absolute top-1/2 left-2.5 size-5 -translate-y-1/2 sm:left-3 sm:size-7" />
+              <Rosette color="#e9b24a" className="absolute top-1/2 right-2.5 size-5 -translate-y-1/2 sm:right-3 sm:size-7" />
+              <Link to={`/b/${b.slug}`} className="block truncate font-display text-[22px] leading-tight font-extrabold text-cream hover:text-marigold sm:text-[32px]">{b.name}</Link>
+              {b.categoryName && <span className="block truncate font-painted text-lg text-marigold sm:text-xl">{b.categoryName}</span>}
             </div>
-            <div aria-hidden className="mx-12 flex justify-between sm:mx-20"><span className="h-4 w-2 bg-night" /><span className="h-4 w-2 bg-night" /></div>
+            <div aria-hidden className="mx-10 flex justify-between sm:mx-20"><span className="h-3 w-2 bg-night sm:h-4" /><span className="h-3 w-2 bg-night sm:h-4" /></div>
             {/* Awning over the shopfront */}
-            <div className="relative z-10 -mx-3"><Awning /></div>
-            <div className="-mt-6 border-x-[10px] border-primary bg-[#e7d3a8] px-4 pt-10 pb-5 sm:px-6">
-              <div className="grid gap-5 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-                <Link to={`/b/${b.slug}`} tabIndex={-1} aria-hidden className="relative block min-h-[220px] overflow-hidden border-[6px] border-primary bg-cream">
+            <div className="relative z-10 -mx-2 sm:-mx-3"><Awning /></div>
+            <div className="-mt-6 border-x-[6px] border-primary bg-[#e7d3a8] px-3 pt-9 pb-4 sm:border-x-[10px] sm:px-6 sm:pt-10 sm:pb-5">
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] sm:gap-5">
+                {/* A short shop window on phones so the counter (price, buttons) stays in view. */}
+                <Link to={`/b/${b.slug}`} tabIndex={-1} aria-hidden className="relative block aspect-[16/9] overflow-hidden border-4 border-primary bg-cream sm:aspect-auto sm:min-h-[220px] sm:border-[6px]">
                   {b.coverUrl ? <img src={b.coverUrl} alt="" className="absolute inset-0 size-full object-cover" /> : <CoverArt categoryId={b.categoryId} className="absolute inset-0 size-full" />}
                 </Link>
-                <div className="flex min-w-0 flex-col gap-2 rounded-md border-2 border-ink bg-paper p-4">
-                  {b.isVerified && <span className="inline-flex items-center gap-1 self-start rounded-full bg-leaf px-2.5 py-0.5 text-[13px] font-semibold text-white"><BadgeCheck className="size-3.5" aria-hidden />যাচাইকৃত</span>}
-                  {b.zoneName && <span className="text-[15px] font-semibold text-ink">{b.zoneName}</span>}
+                <div className="flex min-w-0 flex-col gap-1.5 rounded-md border-2 border-ink bg-paper p-3.5 sm:gap-2 sm:p-4">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {b.isVerified && <span className="inline-flex items-center gap-1 rounded-full bg-leaf px-2.5 py-0.5 text-[13px] font-semibold text-white"><BadgeCheck className="size-3.5" aria-hidden />যাচাইকৃত</span>}
+                    {b.zoneName && <span className="min-w-0 text-[15px] font-semibold text-ink">{b.zoneName}</span>}
+                  </div>
                   <span className="text-[15px]">{b.reviewCount > 0 ? <><Stars value={b.avgRating} /> <span className="text-subtle">({bn(b.reviewCount)} রিভিউ)</span></> : <span className="text-subtle">{str(d, "newLabel")}</span>}</span>
                   {b.startingPrice != null && <span className="font-display text-2xl font-semibold text-paint-red tabular-nums">{taka(b.startingPrice)} <span className="text-base font-semibold text-muted">থেকে</span></span>}
-                  <div className="mt-auto flex flex-col gap-2 pt-2">
-                    <Link to={`/b/${b.slug}/book`} className="inline-flex min-h-11 items-center justify-center rounded-full bg-paint-red px-5 font-semibold text-cream transition-colors duration-150 hover:bg-paint-red-hover">{str(d, "bookButton") || "বুক করুন"}</Link>
-                    <Link to={`/b/${b.slug}`} className="inline-flex min-h-11 items-center justify-center rounded-full border-2 border-ink px-5 font-semibold text-ink transition-colors duration-150 hover:bg-ink hover:text-cream">{str(d, "profileButton") || "প্রোফাইল দেখুন"}</Link>
+                  <div className="mt-auto grid grid-cols-2 gap-2 pt-2 sm:grid-cols-1">
+                    <Link to={`/b/${b.slug}/book`} className="inline-flex min-h-11 items-center justify-center rounded-full bg-paint-red px-3 text-center font-semibold sm:px-5 text-cream transition-colors duration-150 hover:bg-paint-red-hover">{str(d, "bookButton") || "বুক করুন"}</Link>
+                    <Link to={`/b/${b.slug}`} className="inline-flex min-h-11 items-center justify-center rounded-full border-2 border-ink px-3 text-center font-semibold sm:px-5 text-ink transition-colors duration-150 hover:bg-ink hover:text-cream">{str(d, "profileButton") || "প্রোফাইল দেখুন"}</Link>
                   </div>
                 </div>
               </div>
             </div>
             {/* Plinth and footpath */}
             <div aria-hidden className="h-3 bg-primary" />
-            <div aria-hidden className="-mx-5 h-4 rounded-b-md bg-sand" />
+            <div aria-hidden className="-mx-2 h-3 rounded-b-md bg-sand sm:-mx-5 sm:h-4" />
           </div>
         </div>
       </div>
