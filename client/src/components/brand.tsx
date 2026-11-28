@@ -189,12 +189,12 @@ function useCategory(categoryId?: number) {
  * Panel used when a business hasn't uploaded a cover: warm sand ground with a faint flower wallpaper and the
  * category's painted roundel. Kept quiet so a grid of photo-less cards doesn't turn into blocks of paint.
  */
-export function CoverArt({ categoryId, className = "" }: { categoryId?: number; className?: string }) {
+export function CoverArt({ categoryId, className = "", tile = true }: { categoryId?: number; className?: string; tile?: boolean }) {
   const category = useCategory(categoryId);
   return (
     <div className={`relative flex items-center justify-center overflow-hidden bg-sand-deep ${className}`} aria-hidden>
       <PetalPattern className="opacity-[0.22]" color="#e5d4b0" />
-      {category && <CategoryTile id={category.id} name={category.nameBn} className="relative size-20 text-[40px]" />}
+      {tile && category && <CategoryTile id={category.id} name={category.nameBn} className="relative size-20 text-[40px]" />}
     </div>
   );
 }
