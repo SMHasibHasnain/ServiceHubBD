@@ -92,9 +92,10 @@ export function ChatAssistant({ businessId }: { businessId?: Guid }) {
     <>
       {!open && (
         <button onClick={() => setOpen(true)} aria-label="সহায়ক খুলুন"
-          className="fixed bottom-24 right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-4 font-semibold text-white shadow-pop transition-transform duration-150 hover:-translate-y-0.5 md:bottom-6 md:right-6">
-          <MessageCircle className="size-5" aria-hidden />
-          <span className="text-sm">সহায়ক</span>
+          // Painted-sign style: navy disc, marigold ring, hard offset shadow. Icon only on phones so it covers less.
+          className="group fixed right-4 bottom-24 z-40 flex size-[52px] items-center justify-center gap-2 rounded-full border-[2.5px] border-marigold bg-brand-navy text-cream shadow-[3px_3px_0_var(--color-night)] transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[3px_5px_0_var(--color-night)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-[1px_1px_0_var(--color-night)] sm:h-12 sm:w-auto sm:pr-5 sm:pl-3.5 md:right-6 md:bottom-6">
+          <MessageCircle className="size-[22px] text-marigold sm:size-5" strokeWidth={2.25} aria-hidden />
+          <span className="hidden font-display text-[17px] leading-none font-semibold sm:inline">সহায়ক</span>
         </button>
       )}
       {open && (
