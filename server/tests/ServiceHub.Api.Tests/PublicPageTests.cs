@@ -261,4 +261,80 @@ public class PublicPageTests(ApiFactory factory)
         await factory.WithDbAsync(async db =>
             Assert.Equal(2, await db.Notifications.CountAsync(n => n.BusinessId == bizId && n.Type == "business.content_removed")));
     }
+
+    private static object Design(object[] blocks, object[] sections, object? hero = null) => new
+    {
+        themeKey = "rose", headerStyle = "cover",
+        hero = hero ?? new { layout = "split", headline = "শীতের আগে এসি তৈরি রাখুন", subheadline = "এক দিনেই সার্ভিসিং", ctaLabel = "আজই বুক করুন", showServicesLink = true },
+        blocks, sections,
+    };
+
+    /// <summary>The order the designer sends when it keeps the current order (blocks already placed by the server).</summary>
+    private static async Task<object[]> CurrentSections(Infrastructure.Api owner, Guid businessId, Func<string, string?>? tone = null) =>
+        (await owner.GetJson($"/api/businesses/{businessId}/page"))["sections"]!.AsArray()
+            .Select(s => (object)new { key = s.Str("key"), visible = true, tone = tone?.Invoke(s.Str("key")) }).ToArray();
+
+    [Fact]
+    public async Task Page_designer_hero_blocks_tones_and_plan_rules()
+    {
+        var owner = await factory.RegisterAsync("ডিজাইন মালিক", TestData.NextPhone());
+        var (draftId, _, _) = await TestData.CreateDraftBusinessAsync(owner, "Design Draft Shop");
+        var page = await owner.GetJson($"/api/businesses/{draftId}/page");
+        Assert.Equal("signboard", page["hero"]!.Str("layout"));
+        Assert.Empty(page["blocks"]!.AsArray());
+
+        // Free plan: hero text and an offer are allowed; the offer goes to the top without counting as a reorder.
+        var offer = new { id = "offer1", type = "offer", title = "শীতকালীন অফার", badge = "২০% ছাড়", body = "সার্ভিসিংয়ে ছাড়" };
+        page = await owner.PutAsync($"/api/businesses/{draftId}/page/design", Design([offer], await CurrentSections(owner, draftId))).ExpectJson();
+        Assert.Equal("block:offer1", Keys(page["sections"])[0]);
+        Assert.Equal("শীতের আগে এসি তৈরি রাখুন", page["hero"]!.Str("headline"));
+
+        // Free-form blocks need Pro; phone numbers and unknown layouts are rejected.
+        var text = new { id = "story1", type = "text", title = "আমাদের গল্প", body = "২০১৫ থেকে মৌচাকে।" };
+        await owner.PutAsync($"/api/businesses/{draftId}/page/design", Design([offer, text], await CurrentSections(owner, draftId)))
+            .ExpectStatus(403, "plan_limit_reached");
+        await owner.PutAsync($"/api/businesses/{draftId}/page/design", Design([offer], await CurrentSections(owner, draftId),
+            new { layout = "signboard", headline = "কল করুন ০১৭১২৩৪৫৬৭৮" })).ExpectStatus(400, "contact_info_not_allowed");
+        await owner.PutAsync($"/api/businesses/{draftId}/page/design", Design([offer], await CurrentSections(owner, draftId),
+            new { layout = "carousel" })).ExpectStatus(400, "invalid_hero");
+
+        // Published page (Pro trial): free-form blocks, video links normalised, tones kept.
+        var (bizId, serviceId, _) = await TestData.CreatePublishedBusinessAsync(factory, owner, "Design Shop");
+        object[] blocks =
+        [
+            new { id = "offer1", type = "offer", title = "চলতি অফার", badge = "১০% ছাড়", serviceId },
+            new { id = "oldoffer", type = "offer", title = "পুরোনো অফার", endsOn = DateTime.UtcNow.AddDays(-3).ToString("yyyy-MM-dd") },
+            new { id = "story1", type = "text", title = "আমাদের গল্প", body = "২০১৫ থেকে মৌচাকে।" },
+            new { id = "video1", type = "video", title = "কাজের ভিডিও", videoUrl = "https://youtu.be/dQw4w9WgXcQ?t=10" },
+            new { id = "secret1", type = "cta", title = "লুকানো ব্যানার" },
+            new { id = "map1", type = "map" },
+        ];
+        await owner.PutAsync($"/api/businesses/{bizId}/page/design", Design(
+            [.. blocks.Append(new { id = "video2", type = "video", title = "ভুল", videoUrl = "https://vimeo.com/1" })],
+            await CurrentSections(owner, bizId))).ExpectStatus(400, "invalid_video");
+
+        // First save places the new blocks; the second hides one block and colours the services band.
+        page = await owner.PutAsync($"/api/businesses/{bizId}/page/design", Design(blocks, await CurrentSections(owner, bizId))).ExpectJson();
+        Assert.Equal("https://www.youtube.com/watch?v=dQw4w9WgXcQ", page["blocks"]!.AsArray().First(b => b.Str("id") == "video1").Str("videoUrl"));
+        var sections = page["sections"]!.AsArray().Select(s => (object)new
+        {
+            key = s.Str("key"), visible = s.Str("key") != "block:secret1", tone = s.Str("key") == "services" ? "accent" : null,
+        }).ToArray();
+        await owner.PutAsync($"/api/businesses/{bizId}/page/design", Design(blocks, sections)).ExpectStatus(200);
+        await owner.PutAsync($"/api/businesses/{bizId}/page/design", Design(blocks,
+            [.. sections.Append(new { key = "services", visible = true, tone = "neon" })])).ExpectStatus(400, "invalid_tone");
+
+        // Public page: hidden blocks and ended offers are left out; the preview still carries them for the designer.
+        var slug = (await owner.GetJson($"/api/businesses/{bizId}")).Str("slug");
+        var profile = await factory.Anonymous().GetJson($"/api/public/businesses/{slug}");
+        Assert.Equal(["offer1", "story1", "video1", "map1"], Keys(profile["blocks"], "id"));
+        var publicSections = profile["sections"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray();
+        Assert.Contains("block:offer1", publicSections);
+        Assert.DoesNotContain("block:oldoffer", publicSections);
+        Assert.DoesNotContain("block:secret1", publicSections);
+        Assert.Equal("accent", profile["sectionTones"]!["services"]!.GetValue<string>());
+        Assert.Equal("split", profile["hero"]!.Str("layout"));
+        var preview = await owner.GetJson($"/api/businesses/{bizId}/page/preview");
+        Assert.Equal(6, preview["blocks"]!.AsArray().Count);
+    }
 }
