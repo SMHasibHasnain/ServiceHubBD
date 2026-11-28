@@ -262,8 +262,8 @@ export interface PublicBusiness {
   latestReviews: PublicReview[];
   themeKey: ThemeKey;
   headerStyle: HeaderStyle;
-  /** Visible sections, in the owner's order. */
-  sections: SectionKey[];
+  /** Visible sections, in the owner's order: built-in keys and "block:{id}" for the owner's own blocks. */
+  sections: string[];
   notices: PublicNotice[];
   faqs: Faq[];
   highlights: Highlight[];
@@ -271,13 +271,31 @@ export interface PublicBusiness {
   team: PublicTeamMember[];
   /** Always true on public pages; false in the owner's preview of an unverified page. */
   isVerified: boolean;
+  hero: PageHero;
+  /** The owner's own blocks that are shown (the preview carries hidden ones and ended offers too). */
+  blocks: PageBlock[];
+  /** Band colour per section key; missing = automatic. */
+  sectionTones: Record<string, Tone>;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 // ---------- Public page customisation ----------
 export type ThemeKey = "blue" | "navy" | "teal" | "green" | "violet" | "rose" | "orange" | "slate";
 export type HeaderStyle = "cover" | "color";
 export type SectionKey = "notices" | "highlights" | "services" | "gallery" | "reviews" | "faqs" | "team" | "about";
-export interface PageSection { key: SectionKey; visible: boolean }
+/** One entry of the page order: a built-in SectionKey or "block:{id}". */
+export interface PageSection { key: string; visible: boolean; tone?: Tone | null }
+export type Tone = "cream" | "paper" | "sand" | "accent" | "dark";
+export type HeroLayout = "signboard" | "photo" | "split";
+export interface PageHero { layout: HeroLayout; headline: string | null; subheadline: string | null; ctaLabel: string | null; showServicesLink: boolean }
+export type BlockType = "offer" | "map" | "text" | "image_text" | "cards" | "cta" | "video";
+export interface PageCard { iconKey: string; title: string; body: string | null }
+export interface PageBlock {
+  id: string; type: BlockType; eyebrow?: string | null; title?: string | null; body?: string | null; imageUrl?: string | null;
+  imageSide?: "left" | "right" | null; badge?: string | null; endsOn?: string | null; buttonLabel?: string | null;
+  serviceId?: Guid | null; videoUrl?: string | null; cards?: PageCard[] | null;
+}
 export interface PublicNotice { id: Guid; title: string; body: string; isPinned: boolean; createdAt: IsoDateTime; expiresAt: IsoDateTime | null }
 export interface Notice extends PublicNotice { isPublished: boolean; updatedAt: IsoDateTime; isLive: boolean }
 export interface Faq { id: Guid | null; question: string; answer: string }
@@ -288,6 +306,7 @@ export interface TeamMember { memberId: Guid; name: string; title: string | null
 export interface PageSettings {
   themeKey: ThemeKey; headerStyle: HeaderStyle; sections: PageSection[]; notices: Notice[];
   faqs: Faq[]; highlights: Highlight[]; gallery: GalleryItem[]; team: TeamMember[];
+  hero: PageHero; blocks: PageBlock[];
 }
 
 export interface Slot {

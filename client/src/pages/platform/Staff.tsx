@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronUp, ExternalLink, Eye, EyeOff, Image as ImageIcon, RotateCcw } from "lucide-react";
 import { api } from "../../api/client";
-import type { HeaderStyle, PageDefaults, PageSection, Paged, StaffAction, StaffActionDetail, StaffBusiness, ThemeKey } from "../../api/types";
+import type { HeaderStyle, PageDefaults, PageSection, Paged, SectionKey, StaffAction, StaffActionDetail, StaffBusiness, ThemeKey } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { Badge, Button, EmptyState, ErrorBox, LinkButton, LoadingList, Modal, PAGE_SIZE, PageHeader, Pagination, Segmented, Skeleton, usePage, useToast } from "../../components/ui";
 import { BUSINESS_STATUS, VERIFICATION_STATUS, bn, dateTime, relative } from "../../lib/format";
@@ -320,7 +320,7 @@ function DefaultsForm({ value }: { value: PageDefaults }) {
         <p className="-mt-2 text-sm text-muted">ব্যবসার পেজে কোন সেকশন আগে আসবে আর কোনটা শুরুতে লুকানো থাকবে।</p>
         <ol className="flex flex-col divide-y divide-zinc-100 rounded-md border border-line">
           {sections.map((s, i) => {
-            const meta = SECTIONS[s.key];
+            const meta = SECTIONS[s.key as SectionKey];
             return (
               <li key={s.key} className={`flex min-h-14 items-center gap-2 px-3 ${s.visible ? "" : "bg-zinc-50 text-subtle"}`}>
                 <span className="w-6 text-center text-sm text-subtle tabular-nums">{bn(i + 1)}</span>
