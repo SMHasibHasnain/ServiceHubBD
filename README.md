@@ -392,3 +392,8 @@ npm run build
 Made by **S. M. Hasib Hasnain** · [GitHub](https://github.com/SMHasibHasnain)
 
 </div>
+
+---
+
+Built by [S M Hasib Hasnain](https://hasibhasnain.com) — junior backend developer in Dhaka.
+More of my writing: [hasibhasnain.com/writing](https://hasibhasnain.com/writing/)
